@@ -13,7 +13,7 @@ Nessuna cartella per-vendor (`.claude/`, `.cursor/`, `.grok/`):
 | `AGENTS.md` | Unico file agente nella radice: gate prontezza/conferma e regole universali |
 | `docs/KNOWLEDGE.md` + `printers/<id>.md` | Manuale operativo universale + scheda hardware della stampante attiva |
 | `.u1/profile.json` *(locale, gitignored)* | Profilo stampante attivo (volume, ugello, estrusori, slicer, backend, autonomia 0/1/2) |
-| `skills/<nome>/SKILL.md` | 13 procedure universali (inclusa `rodin-mcp`) |
+| `skills/<nome>/SKILL.md` | 14 procedure universali (incluse `rodin-mcp` e `blender-mcp`) |
 | `python scripts/u1 …` | CLI deterministico JSON (funziona anche senza MCP) |
 
 ---
@@ -25,6 +25,7 @@ Nessuna cartella per-vendor (`.claude/`, `.cursor/`, `.grok/`):
 | **core** | Python 3.12 in `.venv`, dipendenze `u1tools` e skill | Sì |
 | **core_llm_cad_loop** | Core e OpenSCAD per SCAD oppure build123d per CAD Python | Solo CAD |
 | **mesh_edit** / **mesh_voxel** | Trimesh e Manifold / anche scikit-image per voxel | Modifiche CPU / remesh |
+| **blender** / **blender_mcp** | Blender 5.1+ (consigliata **5.2 LTS**, `~387 MB`) + estensione ufficiale [Blender Lab MCP](https://www.blender.org/lab/mcp-server/) e client MCP configurato | Opt-in per ritocchi chirurgici, basamenti analitici e tagli/incastri |
 | **ai3d_local** / **ai3d_local_multiview** | NVIDIA, CLI e pesi di forma, supporto `--view` per più viste | Solo inferenza locale |
 | **ai3d_rodin_mcp** | Server MCP Hyper3D Rodin (`https://api.hyper3d.com/api/mcp`, OAuth) o `@hyper3d/cli` | Opt-in consigliato per organico / PC senza GPU |
 | **ai3d_cloud** | Pacchetti separati e chiave fal configurata | Solo con consenso e fatturazione |
@@ -58,7 +59,7 @@ Tutti i parametri principali possono vivere in `.u1/profile.json` (gestito da `u
 | `PRINTER_API_KEY` | `SNAPMAKER_U1_API_KEY` | API key Moonraker opzionale |
 | `PRINTER_CAMERA_URL` | — | URL snapshot camera fresco |
 | `OPENSCAD_PATH` | — | Override binario OpenSCAD |
-| `BLENDER_BIN` | — | Binario opzionale per il rilevamento, nessuno script Blender richiesto |
+| `BLENDER_BIN` / `BLENDER_PATH` | — | Percorso assoluto di `blender.exe` / `Blender` (rilevato da `u1 doctor` e dal plugin ufficiale Antigravity Blender MCP; su Windows `doctor` rileva anche `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\`) |
 | `U1_TRELLIS_BIN` | — | CLI trellis.cpp di fiducia alternativo, percorso assoluto. Viene eseguito con `--help` anche da doctor |
 | `FAL_KEY` | — | Chiave facoltativa per fal.ai. Solo in ambiente o `.env` ignorato da Git |
 | `SLICER_BIN` | `ORCA_SLICER_BIN` | Override binario slicer |
@@ -128,4 +129,5 @@ La licenza della repository non copre automaticamente modelli o servizi. Verific
 **Stato collaudo sul campo (2026-12-20 — RTX 3090 24 GB, driver `610.88`, Windows):**
 - **Verificati:** installazione/rilevamento Snapmaker Orca v2.4.2 (`snapmaker-orca.exe`), profili flattened U1 (`u1 profiles sync` con supporto BOM `utf-8-sig`), slicing reale CLI + GUI Snapmaker Orca 2.4.2, esportazione `.3mf` nativo 2.4.2 riproducibile tra PC, validazione G-code a piena altezza (`u1 check-gcode` con `M83`/`G90`/`E.xxxx`/`G2-G3`) e confronto varianti (`u1 compare-slices`), compilazione Windows multi-vista `trellis-cli.exe` + `post-replay.exe` (`6b9d57fb`, CUDA 13.5 + VS 2022 BuildTools, SM 86), iniezione automatica CUDA PATH da registro (`trellis.runtime_env`), audit cutout `BiRefNet --bg-only`, inferenza locale **TRELLIS.2** Single-View (`512`/`1024`/`1536`) e Multi-View `MV3`/`MV4` (`1024`, `--band 1`, `--view PATH:AZ:EL`, `--refine-mesh`), **Pixal3D** (`1024`/`1536`, `--fov`, gestione nativa frame Y-up `.post`), **Direct3D-V3** (`1024`, puro e `--coarse-mesh`, tetto sicuro `--d3d-max-tokens 56000 < 65535`), solidificazione lossless + livellamento SVD 36 settori (`u1 mesh solidify --level-tilt`) e decimazione GPU/C++ QEM via `post-replay` OBJ (`--target-faces`), tutto senza OOM sui 24 GB VRAM.
 - **Note tecniche:** in upstream `post_replay.cpp:206` la somma di 4 `fread()` viene valutata da destra a sinistra da MSVC `/O2` (`rc=1` sui `.post`), per cui la QEM passa dal formato OBJ puro (`decimate_qem_obj`, con fallback watertight senza semplificazione greedy). Verificare sempre la licenza dei pesi addizionali (`Pixal3D`, `Direct3D-V3` MIT; Hunyuan3D 2.0/2.1 escluso in UE). I benchmark di caso studio sono indicizzati in `PROJECT_INDEX.md`.
+- **Verificati (agg. 2026-12-26):** Blender **5.2.6 LTS** portable in `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` + `BLENDER_PATH`, build/installazione CLI dell'estensione ufficiale **Blender Lab MCP `v1.0.3`** (`bl_ext.user_default.mcp`, `use_online_access = True`, auto-start), plugin ufficiale Antigravity `antigravity-plugins-official/plugin/blender` e rilevamento automatico in `u1 doctor` (`capabilities.blender` / `capabilities.blender_mcp`).
 - **Ancora aperto al collaudo:** `--multiview` a `1536` e sweep ad alto numero di step (`30–50`), pre-processing fotografico anti-layer-line FDM + normal maps (`Hi3DGen` / `StableNormal` / 2DGS-NeuS2), API cloud `fal-meshy` reale opt-in e stampa fisica su macchina. Mantieni privati input e credenziali.

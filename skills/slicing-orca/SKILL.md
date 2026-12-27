@@ -94,6 +94,18 @@ In `candidates`, leggi le cause di esclusione in `excluded`. Un file con control
 
 Tra le opzioni ammesse, `frontier` scarta una variante se un'altra è più veloce senza consumare di più oppure più leggera senza impiegare più tempo. Se resta una sola opzione, `recommendation` ne riporta il percorso. In caso di parità o compromesso mostra all'utente le differenze in minuti e grammi senza scegliere al suo posto. Le stime valgono per i file esaminati. Il consenso alla qualità non autorizza l'avvio di una stampa.
 
+## Audit forense obbligatorio dello slicing + Screenshot reale dello slicer
+
+**Non considerare mai un `.3mf` pronto alla consegna o alla pubblicazione basandoti solo su `u1 check-gcode: ok`.** Prima di chiudere:
+
+1. **Slicing diretto del `.3mf` finale senza override:** verifica che il `.3mf` di consegna si affetti direttamente nello slicer con i propri `project_settings.config` incorporati (`u1 check-gcode` OK, piena altezza `extrusion_bbox`).
+2. **Audit forense layer-per-layer del G-code generato:**
+   - Controlla i log dello slicer per **`0` avvisi `Potentially lost branch`** (critical).
+   - Calcola la ripartizione per `;TYPE:` (`Support` + `Support interface` vs pareti/infill del modello) per evitare "gabbie di supporti" eccessive (>25–30% del peso) che rischiano di rompere dettagli sottili in rimozione.
+   - Verifica layer-per-layer l'assenza di **isole sospese nel vuoto** (specialmente gomiti, dita, mento, punte d'ali, ciocche di capelli) e ispeziona visivamente i percorsi generati su fronte, lati e retro.
+   - Se emergono isole o gabbie eccessive, esegui un'ablazione mirata (ricordando che in Snapmaker Orca 2.4.2 `support_threshold_angle` è misurato dall'orizzontale e che su sculture con basetta larga `tree_slim` + `35°` + `support_on_build_plate_only = 0` + `tree_support_wall_count = 1` spesso dimezza i supporti e azzera i rami persi rispetto a `organic` + `build_plate_only = 1`).
+3. **Screenshot reale dello slicer nella documentazione:** apri il `.3mf` finale nello slicer GUI in vista **Anteprima** (con modello affettato, supporti e **riquadro dati di stampa visibile**: tempo stimato, grammi di filamento, layer, tipo di supporto), cattura uno screenshot nitido e salvalo nella documentazione/cartella `media/` del progetto (sempre verificato visivamente prima di allegarlo).
+
 ## Progetti `.3mf` nativi e verifica su Snapmaker Orca 2.4.2
 
 - **Stessa versione slicer tra PC:** i `.3mf` salvati da OrcaSlicer upstream (`BambuStudio-2.3.x`) usano nomi preset diversi (`0.16 Optimal`, `Generic PLA`), `nozzle_type: hardened_steel` e un generatore `tree_slim` diverso da Snapmaker Orca `2.4.2`; il dialogo *"Trasferisci"* trasferisce solo le chiavi in `different_settings_to_system`. Per cifre identiche al minuto/grammo fra due PC, esporta nativamente con `snapmaker-orca --export-3mf out.3mf in.3mf` (o da GUI 2.4.2) usando `Snapmaker U1 (0.4 nozzle)` (`stainless_steel`), `0.16mm/0.20mm Standard @Snapmaker U1 (0.4 nozzle)` e i 4 slot `Generic PLA @U1 0.4 nozzle`, omettendo `compatible_prints` da `project_settings.config`.

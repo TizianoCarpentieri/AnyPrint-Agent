@@ -35,7 +35,9 @@ What `u1 publish-pack` produces automatically:
 4. **Print settings & estimates (`print_settings`):**
    - Auto-extracted from `.3mf` (`Metadata/project_settings.config`, `3D/3dmodel.model`, `paint_seam`, `paint_color`) and real G-code (`--gcode` or embedded `.gcode.3mf` via `u1 check-gcode`): `printer_ref`, `material`, `layer_height_mm`, `initial_layer_mm`, `wall_loops`, `infill_percent`, `infill_pattern`, `supports_required`, `support_type`, `support_style`, `support_angle_deg`, `brim_required`, `seam_position`, `estimated_print_time_min`, `estimated_filament_g`, `estimated_filament_g_per_tool`.
    - Sets `slicer_origin` accurately and sets `makerworld_print_profile_compatible: true` **only** when the `.3mf` was exported by **Bambu Studio** using a stock Bambu Lab printer profile (otherwise `false` → upload as Raw Model Files).
-5. **Media (`media/`):**
+5. **Media (`media/`) & Mandatory Pre-Publish Slicing Verification:**
+   - **Mandatory forensic slicing check before publishing:** never declare a publish pack ready from `u1 check-gcode` alone. Always slice the final packaged `.3mf` directly with zero CLI overrides, inspect slicer logs for `0` `Potentially lost branch` warnings, audit `;TYPE:` support-to-model gram ratio, scan layers for floating islands (`0` real unsupported islands), and visually verify support placement and removability across front, sides, and back.
+   - **Mandatory real slicer preview screenshot:** always capture a real screenshot of the slicer **Preview** window showing the sliced model, supports, and the **visible print estimates panel** (estimated time, filament grams, layer count/breakdown), verify it visually, and include it in `media/` (e.g., `media/renders/<slug>_slicer_preview.png` or `media/<slug>_slicer_screenshot.png`) and in the pack documentation/manifest.
    - Six faithful CPU mesh renders (`hero_3_4`, `front`, `side_left`, `side_right`, `back`, `bottom`) plus embedded `slicer_preview.png` from `.3mf` if present.
    - Copies supplied real print photos (`--photo`) and cover images (`--cover`, `--cover-etsy`).
 

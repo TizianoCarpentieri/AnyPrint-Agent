@@ -510,3 +510,36 @@ def test_rodin_mcp_probe_and_route(tmp_path, monkeypatch, capsys):
     assert r_ok["rodin_mcp_available"] is True
     assert "detailed plan & consent" in r_ok["level_0"]
 
+
+def test_blender_and_blender_mcp_probe(tmp_path, monkeypatch):
+    # 1. BLENDER_PATH env var is detected by _blender()
+    fake_blender = tmp_path / "blender-5.2.6" / "blender.exe"
+    fake_blender.parent.mkdir(parents=True)
+    fake_blender.touch()
+    monkeypatch.delenv("BLENDER_BIN", raising=False)
+    monkeypatch.setenv("BLENDER_PATH", str(fake_blender))
+    monkeypatch.setattr(doctor.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(doctor, "_run", lambda cmd: (0, "Blender 5.2.6 LTS", ""))
+    b_info = doctor._blender()
+    assert b_info is not None and b_info["ok"] is True
+    assert b_info["path"] == str(fake_blender)
+    assert "5.2.6" in b_info["version"]
+
+    # 2. _probe_blender_mcp() detects official plugin config + installed Blender extension manifest
+    mcp_cfg = tmp_path / "blender_mcp_config.json"
+    mcp_cfg.write_text(
+        json.dumps({"mcpServers": {"blender": {"command": "node", "env": {"BLENDER_MCP_HOST": "127.0.0.1"}}}}),
+        encoding="utf-8",
+    )
+    addon_manifest = tmp_path / "blender_cfg" / "5.2" / "extensions" / "user_default" / "mcp" / "blender_manifest.toml"
+    addon_manifest.parent.mkdir(parents=True)
+    addon_manifest.write_text('id = "mcp"\nversion = "1.0.3"\n', encoding="utf-8")
+
+    monkeypatch.setenv("U1_MCP_CONFIG_PATH", str(mcp_cfg))
+    monkeypatch.setenv("U1_BLENDER_USER_CONFIG", str(tmp_path / "blender_cfg"))
+    probe = doctor._probe_blender_mcp()
+    assert probe["configured"] is True
+    assert probe["addon_installed"] is True
+    assert str(addon_manifest) in probe["addon_manifests"]
+    assert probe["docs_url"] == "https://www.blender.org/lab/mcp-server/"
+

@@ -22,6 +22,7 @@ REQUIRED_SKILLS = (
     "image-to-3d",
     "creating-organic",
     "rodin-mcp",
+    "blender-mcp",
     "editing-mesh",
     "inspecting-geometry",
     "validating-dfam",
@@ -33,6 +34,7 @@ REQUIRED_SKILLS = (
 )
 
 RODIN_MCP_ENDPOINT = "https://api.hyper3d.com/api/mcp"
+BLENDER_MCP_DOCS_URL = "https://www.blender.org/lab/mcp-server/"
 
 CORE_IMPORTS = ("numpy", "trimesh", "PIL", "lxml", "requests", "scipy", "rtree", "networkx")
 
@@ -69,13 +71,28 @@ def nvidia_info() -> dict[str, Any]:
 
 
 def _blender() -> dict | None:
-    candidates = [Path(p).expanduser() for p in (os.getenv("BLENDER_BIN"), shutil.which("blender")) if p]
+    candidates = [
+        Path(p).expanduser()
+        for p in (os.getenv("BLENDER_BIN"), os.getenv("BLENDER_PATH"), shutil.which("blender"))
+        if p
+    ]
     if os.name == "nt":
+        local_apps = Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "AgentStampanteU1" / "apps" / "Blender"
+        if local_apps.is_dir():
+            candidates.extend(sorted(local_apps.glob("*/blender.exe"), reverse=True))
         base = Path(os.getenv("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"
         candidates.extend(sorted(base.glob("Blender */blender.exe"), reverse=True))
     elif sys.platform == "darwin":
-        candidates.append(Path("/Applications/Blender.app/Contents/MacOS/Blender"))
+        candidates.extend([
+            Path("/Applications/Blender.app/Contents/MacOS/Blender"),
+            Path.home() / "Applications" / "Blender.app" / "Contents" / "MacOS" / "Blender",
+        ])
+    seen: set[str] = set()
     for path in candidates:
+        key = str(path).lower()
+        if key in seen:
+            continue
+        seen.add(key)
         if path.is_file():
             code, out, _ = _run([str(path), "--version"])
             return {"path": str(path), "ok": code == 0, "version": out.splitlines()[0] if out else None}
@@ -215,6 +232,79 @@ def _probe_rodin_mcp() -> dict[str, Any]:
     }
 
 
+def _probe_blender_mcp() -> dict[str, Any]:
+    """Read-only local probe for official Blender Lab MCP client config and installed Blender add-on."""
+    home = Path.home()
+    candidates: list[Path] = []
+    override = os.getenv("U1_MCP_CONFIG_PATH", "").strip()
+    if override:
+        candidates.extend(Path(p.strip()).expanduser() for p in override.split(os.pathsep) if p.strip())
+    else:
+        candidates.extend([
+            home / ".gemini" / "config" / "plugins" / "blender" / "mcp_config.json",
+            home / ".gemini" / "config" / "mcp_config.json",
+            home / ".gemini" / "antigravity" / "mcp_config.json",
+            home / ".claude.json",
+            home / ".claude" / "settings.json",
+            home / ".cursor" / "mcp.json",
+            home / ".codex" / "config.toml",
+            home / ".config" / "Claude" / "claude_desktop_config.json",
+        ])
+        appdata = os.getenv("APPDATA", "").strip()
+        if appdata:
+            candidates.append(Path(appdata) / "Claude" / "claude_desktop_config.json")
+
+    seen: set[str] = set()
+    configs_found: list[str] = []
+    for path in candidates:
+        key = str(path).lower()
+        if key in seen or not path.is_file():
+            continue
+        seen.add(key)
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        low = text.lower()
+        if (
+            "blender_mcp" in low
+            or '"blender"' in low
+            or "[mcp_servers.blender]" in low
+            or "blender_mcp_host" in low
+        ):
+            configs_found.append(str(path))
+
+    addon_roots: list[Path] = []
+    addon_override = os.getenv("U1_BLENDER_USER_CONFIG", "").strip()
+    if addon_override:
+        addon_roots.append(Path(addon_override).expanduser())
+    elif os.name == "nt":
+        appdata = os.getenv("APPDATA", "").strip()
+        if appdata:
+            addon_roots.append(Path(appdata) / "Blender Foundation" / "Blender")
+    elif sys.platform == "darwin":
+        addon_roots.append(home / "Library" / "Application Support" / "Blender")
+    else:
+        addon_roots.append(home / ".config" / "blender")
+
+    addon_manifests: list[str] = []
+    for base in addon_roots:
+        if not base.is_dir():
+            continue
+        for manifest in sorted(base.glob("*/extensions/*/mcp/blender_manifest.toml"), reverse=True):
+            if manifest.is_file():
+                addon_manifests.append(str(manifest))
+
+    return {
+        "configured": bool(configs_found),
+        "mcp_configs_found": configs_found,
+        "addon_installed": bool(addon_manifests),
+        "addon_manifests": addon_manifests,
+        "docs_url": BLENDER_MCP_DOCS_URL,
+        "requires_opt_in": True,
+    }
+
+
 def _optional_status(root: Path) -> dict:
     from u1tools import trellis
     from u1tools.packs import python_in
@@ -235,8 +325,9 @@ def _optional_status(root: Path) -> dict:
                       "('PIL','rembg','onnxruntime','requests')))"])[0] == 0
     p1_mv = _probe_p1_mv_runtime(root)
     rodin_mcp = _probe_rodin_mcp()
+    blender_mcp = _probe_blender_mcp()
     return {
-        "nvidia": nvidia, "blender": _blender(),
+        "nvidia": nvidia, "blender": _blender(), "blender_mcp": blender_mcp,
         "cuda_toolkit": {"nvcc": nvcc, "version": version if code == 0 else None},
         "build123d": importlib.util.find_spec("build123d") is not None,
         "manifold3d": importlib.util.find_spec("manifold3d") is not None,
@@ -468,6 +559,12 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     cloud_ready = mesh_ready and ai["cloud"]["packages"] and ai["cloud"]["key_configured"]
     rodin_info = ai.get("rodin_mcp") or {}
     rodin_ready = bool(core_ok and rodin_info.get("configured"))
+    blender_info = optional.get("blender") or {}
+    blender_ready = bool(core_ok and blender_info.get("ok"))
+    blender_mcp_info = optional.get("blender_mcp") or {}
+    blender_mcp_ready = bool(
+        blender_ready and blender_mcp_info.get("configured") and blender_mcp_info.get("addon_installed")
+    )
     any_local_ai3d = bool(local_ready or pixal3d_ready or pixal3d_mv_ready or direct3d_ready)
     cad_ready = core_ok and (bool(scad_info and scad_info["ok"]) or optional["build123d"])
     if local["max_vram_mib"] and local["max_vram_mib"] < 24 * 1024:
@@ -514,6 +611,8 @@ def collect(root: Path | None = None) -> dict[str, Any]:
             "local_gpu_vram_mib": local["max_vram_mib"],
             "cad": cad_ready,
             "cad_backends": [b for b, ok in (("openscad", bool(scad_info and scad_info["ok"])), ("build123d", optional["build123d"])) if ok],
+            "blender": blender_ready,
+            "blender_mcp": blender_mcp_ready,
             "image_and_mesh_verification": mesh_ready,
             "rodin_mcp": rodin_ready,
             "slicing_cli": slicing_ready,
@@ -524,6 +623,8 @@ def collect(root: Path | None = None) -> dict[str, Any]:
             "core_llm_cad_loop": cad_ready,
             "mesh_edit": mesh_ready,
             "mesh_voxel": mesh_ready and optional["voxel"],
+            "blender": blender_ready,
+            "blender_mcp": blender_mcp_ready,
             "ai3d_local": local_ready,
             "ai3d_local_multiview": local_ready and local["cli"]["multiview"],
             "ai3d_local_pixal3d": pixal3d_ready,

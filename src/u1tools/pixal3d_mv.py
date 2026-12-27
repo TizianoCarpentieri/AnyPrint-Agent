@@ -617,17 +617,16 @@ def prepare_and_reconstruct(
             )
         else:
             env_dir = root / ".venv-ai3d"
-            cli_path = trellis.find_cli(env_dir)
+            cli_path = trellis.binary(env_dir)
             if not cli_path:
                 raise FileNotFoundError("trellis-cli not found in .venv-ai3d for P2 Direct3D-V3 refinement.")
             missing_d3d = trellis.missing_model_weights(env_dir, "direct3d")
             if missing_d3d:
                 raise FileNotFoundError(f"Missing Direct3D-V3 weights in .venv-ai3d: {', '.join(missing_d3d)}")
-            d3d_args = trellis.cli_args(
+            d3d_args = trellis.command(
                 cli_path,
-                [front_sq],
-                d3d_glb,
-                trellis.weights_dir(env_dir),
+                env_dir,
+                [str(front_sq)],
                 resolution=ref_res,
                 seed=seed,
                 model="direct3d",
@@ -636,6 +635,7 @@ def prepare_and_reconstruct(
                 d3d_cfg=float(d3d_cfg),
                 d3d_max_tokens=int(d3d_max_tokens),
             )
+            d3d_args[2] = str(d3d_glb)
             proc = subprocess.run(d3d_args, capture_output=True, text=True, env=trellis.runtime_env(), check=False)
             if proc.returncode != 0 or not d3d_glb.is_file():
                 raise RuntimeError(f"Direct3D-V3 P2 refinement failed (rc={proc.returncode}): {proc.stderr[-800:]}")

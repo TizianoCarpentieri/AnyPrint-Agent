@@ -9,6 +9,7 @@ Nessuna copia per-vendor: un solo albero, versionato con la repo.
 | --- | --- | --- | --- |
 | `cad`, quote precise | [compiling-cad](compiling-cad/SKILL.md) | `u1 compile` | core + OpenSCAD o `cad` |
 | `mesh`, STL/OBJ/3MF | [editing-mesh](editing-mesh/SKILL.md) | `u1 mesh` | core, `mesh-edit` per voxel |
+| `mesh`, ritocchi chirurgici / basamenti / incastri | [blender-mcp](blender-mcp/SKILL.md) | Blender 5.1+ + Blender Lab MCP → `u1 preview` / `u1 dfam` | Blender 5.2 LTS + estensione ufficiale Blender Lab MCP |
 | `photo`, 1 o 3–4 viste (locale / fal) | [image-to-3d](image-to-3d/SKILL.md) | `u1 photo` | `ai3d-local` o `ai3d-cloud` con consenso |
 | `photo` / `organic` via Rodin MCP | [rodin-mcp](rodin-mcp/SKILL.md) | `u1 route photo\|organic --engine rodin-mcp` | Hyper3D Rodin MCP (`https://api.hyper3d.com/api/mcp`) o `@hyper3d/cli` |
 | `organic`, scultura da testo | [creating-organic](creating-organic/SKILL.md) | `u1 concept` → immagine approvata → `u1 photo --concept` o Rodin MCP | strumento immagini + pack foto / Rodin MCP |

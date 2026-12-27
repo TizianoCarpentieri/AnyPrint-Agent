@@ -293,3 +293,70 @@ def test_turnaround_ortho_and_p2_direct3d_refine_wiring(tmp_path):
     assert "--apply-world-up" in worker_calls[1]
     assert "--no-rear-blend" not in worker_calls[1]
     assert "p2_refinement" in res
+
+
+def test_p2_default_direct3d_subprocess_uses_trellis_binary_and_command(tmp_path, monkeypatch):
+    """Regression guard: default d3d_runner=None must call trellis.binary/command and write d3d_refined_<res>.glb."""
+    from u1tools import trellis
+
+    sculp, _, _ = eval3d.build_synthetic_sculpture_mesh()
+    center = tuple(sculp.bounds.mean(axis=0).tolist())
+    rig = cameras.make_turnaround_rig(
+        (0, 90, 180), elevation_deg=0.0, distance=1100.0,
+        width=96, height=96, hfov_deg=8.0, target=center,
+    )
+    img_paths = [_render_rgba_png(sculp, c, tmp_path / "in" / f"{c.id}.png") for c in rig]
+    fake_cli = tmp_path / ".venv-ai3d" / "trellis-cli.exe"
+    fake_cli.parent.mkdir(parents=True, exist_ok=True)
+    fake_cli.touch()
+
+    monkeypatch.setattr(trellis, "binary", lambda env: fake_cli)
+    monkeypatch.setattr(trellis, "missing_model_weights", lambda env, model="direct3d": [])
+    monkeypatch.setattr(trellis, "runtime_env", lambda base=None: {})
+
+    captured_cmd: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        captured_cmd.append(list(cmd))
+        out_p = Path(cmd[2])
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_bytes(b"glTF")
+
+        class _Proc:
+            returncode = 0
+            stderr = ""
+            stdout = ""
+
+        return _Proc()
+
+    monkeypatch.setattr(pixal3d_mv.subprocess, "run", fake_run)
+
+    def fake_worker(root, worker_args):
+        out_p = Path(worker_args[worker_args.index("--output") + 1])
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_bytes(b"glTF")
+        return {"ok": True, "command": worker_args[0], "output": str(out_p)}
+
+    res = pixal3d_mv.prepare_and_reconstruct(
+        images=img_paths,
+        out_dir=tmp_path / "job_default_d3d",
+        root=tmp_path,
+        turnaround_ortho=True,
+        consistency_policy="report_only",
+        resolution=1024,
+        refine="direct3d",
+        d3d_steps=18,
+        d3d_cfg=3.2,
+        d3d_max_tokens=50000,
+        worker_runner=fake_worker,
+    )
+    assert res["ok"] is True
+    assert len(captured_cmd) == 1
+    cmd = captured_cmd[0]
+    assert cmd[0] == str(fake_cli)
+    assert cmd[2].endswith("d3d_refined_1024.glb")
+    assert "--model" in cmd and cmd[cmd.index("--model") + 1] == "direct3d"
+    assert "--coarse-mesh" in cmd and cmd[cmd.index("--coarse-mesh") + 1].endswith("mv_base.glb")
+    assert "--d3d-steps" in cmd and cmd[cmd.index("--d3d-steps") + 1] == "18"
+    assert "--d3d-cfg" in cmd and cmd[cmd.index("--d3d-cfg") + 1] == "3.2"
+    assert "--d3d-max-tokens" in cmd and cmd[cmd.index("--d3d-max-tokens") + 1] == "50000"
