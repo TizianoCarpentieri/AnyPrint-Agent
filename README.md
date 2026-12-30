@@ -117,6 +117,8 @@ python3 scripts/u1 doctor
 
 ### Core CLI Commands
 
+For replicas, [compare source photos and derived views](skills/image-to-3d/SKILL.md) offline with `python scripts/u1 compare-views views.json -o artifacts/review.html` (embeds originals and optionally overlays a binary STL in WebGL 2; keep private).
+
 ```text
 python scripts/u1 doctor                  # check PC capabilities: GPU, CAD, mesh/image checks, Rodin MCP, slicers
 python scripts/u1 discover                # detect installed slicers, presets, and active printer profile

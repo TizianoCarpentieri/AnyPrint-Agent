@@ -1,0 +1,46 @@
+{
+  "title": "Donna nera e oro",
+  "views": [
+    {
+      "label": "Fronte",
+      "photo": {"file": "input_orig/scultura_donna_nera_oro_v1.jpg", "frame": [586, 164, 1426]},
+      "reference": {"file": "input_butterflies/front.jpg", "frame": [509, 57, 984]},
+      "yaw": 0,
+      "marks": [
+        ["Farfalla vicino al mento", 785, 669, 728, 487],
+        ["Farfalla fra i capelli a sinistra", 346, 749, 326, 477],
+        ["Farfalla sul busto", 450, 995, 388, 701],
+        ["Farfalla in alto a sinistra", 416, 362, 412, 178],
+        ["Farfalla in alto a destra", 797, 337, 663, 189],
+        ["Punta del naso", 737, 475, 605, 290],
+        ["Centro delle labbra", 696, 544, 579, 334],
+        ["Bordo centrale del drappo", 581, 1196, 500, 772]
+      ],
+      "note": "Osserva il bordo del drappo al centro, il taglio delle palpebre e la distanza fra mento e farfalla a destra. Nel grigio la farfalla si sposta verso la spalla e il drappo sale."
+    },
+    {
+      "label": "Tre quarti destro",
+      "photo": {"file": "input_orig/02_scultura_donna_nera_oro_retro.jpg", "frame": [555, 95, 1513]},
+      "reference": {"file": "input_butterflies/right.jpg", "frame": [509, 53, 984]},
+      "yaw": 60,
+      "reference_yaw": 90,
+      "note": "Segui il profilo di naso, labbra e mento, poi la spalla. Le ali sopra la tempia sono sovrapposte nello scatto. La loro separazione in profondità resta incerta."
+    },
+    {
+      "label": "Retro",
+      "photo": {"file": "input_orig/01_scultura_donna_nera_oro_lato.jpg", "frame": [540, 149, 1491]},
+      "reference": {"file": "input_butterflies/back.jpg", "frame": [509, 56, 984]},
+      "yaw": 160,
+      "reference_yaw": 180,
+      "note": "A sinistra della foto si vede ancora la spalla. Confronta la rosa sullo chignon, i ricci sospesi e le aperture fra le ciocche. Il retro grigio è più centrato."
+    },
+    {
+      "label": "Profilo sinistro",
+      "photo": {"file": "input_orig/03_scultura_donna_nera_oro_profilo.jpg", "frame": [634, 92, 1575]},
+      "reference": {"file": "input_butterflies/left.jpg", "frame": [509, 52, 984]},
+      "yaw": -105,
+      "reference_yaw": -60,
+      "note": "Nella foto i capelli nascondono quasi tutto il viso. Nel grigio si vedono palpebra, naso e labbra. Non usare il profilo grigio come misura della profondità del volto."
+    }
+  ]
+}

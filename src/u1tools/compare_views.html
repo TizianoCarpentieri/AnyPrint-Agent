@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Confronto fotografico</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#393934;--gold:#edc382;--paper:#f8f6ee;--soft:#bebdb5}
+body{margin:0;color:var(--paper);background:#191a18;font:15px/1.5 "Segoe UI",sans-serif}
+main{width:min(1480px,96%);margin:0 auto;padding:20px 10px 24px}
+header,nav,.line,.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,nav,.line{justify-content:space-between}
+h1{font:normal clamp(27px,3vw,42px)/1.2 Georgia,serif;margin:3px 0 8px}
+h2{font-size:17px;font-weight:600;margin:0 0 8px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);font-weight:600}
+nav{padding:10px 0 16px}
+button,.file{display:inline-block;font:inherit;font-weight:500;cursor:pointer;background:#282925;color:inherit;border:1px solid #474842;padding:8px 14px;border-radius:7px}
+button:hover,.file:hover{border-color:var(--gold)}
+button[aria-pressed=true],.file{color:#151712;background:var(--gold);border-color:var(--gold)}
+button:disabled{opacity:.42;cursor:default}
+input{accent-color:var(--gold);cursor:pointer}
+input[type=range]{width:100%;margin:4px 0 0}
+select{display:block;width:100%;margin:5px 0;padding:7px;background:#30332f;border:1px solid #67665f;border-radius:5px;font:inherit;color:var(--paper)}
+.mark{position:absolute;width:18px;height:18px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 1px #111,inset 0 0 0 1px #111;transform:translate(-50%,-50%);pointer-events:none}
+#pointA,.gold{color:#ffcd67}
+#pointB,.blue{color:#43dff7}
+#pointB{border-radius:1px}
+#desk{display:grid;grid-template-columns:1fr minmax(245px,23%);gap:20px;align-items:start}
+#panes{min-width:0;display:grid;gap:12px;grid-template-columns:1fr 1fr}
+figure{min-width:0;margin:0}
+figcaption{display:flex;gap:6px;align-items:baseline;margin:0 0 6px;font-weight:600}
+small,#status,.sub,footer{font-size:13px;font-weight:400;color:var(--soft);overflow-wrap:anywhere}
+figcaption small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.window{width:100%;aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:10px;background:#282925;touch-action:none;cursor:grab}
+.window:active{cursor:grabbing}
+#candidate .window{background:#efeee9}
+#panes.overlay{display:block;width:min(100%, max(390px,57vh));margin:auto;position:relative}
+.overlay figure+figure{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end}
+.overlay #candidate figcaption{display:none}
+.overlay #candidate .window{background:transparent}
+.layer,#reference,canvas,.move{position:absolute;inset:0;pointer-events:none}
+img{position:absolute;max-width:none;user-select:none;pointer-events:none}
+canvas{width:100%;height:100%}
+aside{padding:15px 17px;border-radius:10px;background:#222320;border:1px solid var(--line);font-size:14px}
+p{margin:5px 0 10px}
+section{border-top:1px solid #41413c;padding:12px 0 4px;margin-top:8px}
+label.control{display:block;margin:4px 0}
+output{color:var(--gold);font-variant-numeric:tabular-nums;float:right}
+aside button{font-size:13px;padding:6px 9px}
+#status{max-width:440px;margin-top:4px;text-align:right}
+footer{padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(min-width:1000px){#panes:not(.overlay){width:min(100%, max(680px, calc(152vh - 250px)));margin:auto}}
+@media(max-width:950px){#desk{grid-template-columns:1fr}#status{text-align:left}aside{display:grid;gap:14px;grid-template-columns:1fr 1fr}section{border:0;margin:0;padding:0}}
+@media(max-width:620px){main{padding:14px 0}aside{display:block}section{margin-top:13px}#panes{gap:6px}figcaption small{display:none}header,.tabs{gap:5px}button,.file{font-size:13px;padding:6px 8px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><div class="eyebrow">Verifica della scultura · confronto locale</div><h1 id="title"></h1></div>
+ <div><div class="tabs"><button id="source" aria-pressed="true">Foto e grigio</button><button id="model" disabled>Grigio e STL</button><button id="original" disabled>Foto e STL</button><button class="file" id="open">Apri STL</button>
+ <input id="file" hidden type="file" accept=".stl"></div><div id="status" role="status">STL binario · Il file rimane sul dispositivo</div></div>
+</header>
+<nav><div class="tabs" id="views"></div><div class="tabs">
+ <button id="side" aria-pressed="true">Affianca</button><button id="overlay" aria-pressed="false">Sovrapponi</button>
+</div></nav>
+<div id="desk">
+ <div id="panes">
+  <figure><figcaption><span id="target">Foto originale</span> <small id="aname"></small></figcaption><div class="window"><div class="layer"><img id="photo" alt="Foto originale"><i class="mark" id="pointA" hidden></i></div></div></figure>
+  <figure id="candidate"><figcaption><span id="kind">Riferimento 2D</span> <small id="bname"></small></figcaption>
+   <div class="window"><div class="layer"><div class="move"><div id="reference"><img id="ref" alt="Immagine di confronto"></div><canvas hidden id="canvas" width="1120" height="1400"></canvas></div><i class="mark" id="pointB" hidden></i></div></div>
+  </figure>
+ </div>
+ <aside>
+  <div><div class="eyebrow" id="counter"></div><h2 id="label"></h2><p id="note"></p>
+   <p class="sub" id="meta"></p></div>
+  <section id="markers" hidden>
+   <label for="marker"><strong>Punti segnati a mano</strong></label>
+   <select id="marker"></select>
+   <div id="delta" hidden><span class="gold">○ Foto</span> · <span class="blue">□ Grigio</span>
+    <div id="distance"></div><div class="sub">Scarto 2D nella foto, prospettiva inclusa.</div>
+   </div>
+  </section>
+  <section>
+   <div class="line"><strong>Confronto</strong><button id="reset">Ripristina vista</button></div>
+   <label class="control" id="fadeBox" hidden>Opacità <output id="fadeOut"></output><input id="fade" type="range" min="0" max="100" value="50"></label>
+   <label class="control">Zoom di entrambe le immagini <output id="zoomOut"></output><input id="zoom" type="range" min="100" max="350" value="100"></label>
+   <p class="sub">Doppio clic su un dettaglio per ingrandirlo su entrambi i lati. Ripeti per tornare alla vista intera. Trascina per spostare il confronto, con Maiusc per spostare entrambi.</p>
+  </section>
+  <section><strong id="adjust"></strong>
+   <label class="control">Scala <output id="scaleOut"></output><input id="scale" type="range" min="45" max="180" step=".5"></label>
+   <label class="control">Rotazione sul piano <output id="rollOut"></output><input id="roll" type="range" min="-45" max="45" step=".5"></label>
+   <div id="camera" hidden>
+    <label class="control">Angolo orizzontale <output id="yawOut"></output><input id="yaw" type="range" min="-180" max="180" step=".5"></label>
+    <label class="control">Altezza della camera <output id="pitchOut"></output><input id="pitch" type="range" min="-90" max="90" step=".5"></label>
+    <label class="control">Campo visivo verticale <output id="fovOut"></output><input id="fov" type="range" min="0" max="65" step="1"></label>
+    <p class="sub">Angoli iniziali indicativi. A 0° di campo visivo la proiezione è ortografica. Usa uno STL con asse Z verticale.</p>
+   </div>
+  </section>
+ </aside>
+</div>
+<footer>Le immagini sono centrate a mano e mostrate alla stessa altezza apparente. La sovrapposizione aiuta a vedere le differenze di forma. Non misura distanze in millimetri e non certifica l’identità 3D. Questo file contiene le foto originali.</footer>
+</main>
+<script id="data" type="application/json"><!--DATA--></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {title,views}=JSON.parse($('data').textContent);
+$('title').textContent=document.title=title;
+const fields=['scale','roll','yaw','pitch','fov'];
+const defaults=(v,m)=>({x:0,y:0,scale:100,roll:0,yaw:m==='mesh'?v.reference_yaw:v.yaw,
+ pitch:m==='mesh'?0:6,fov:m==='mesh'?0:24,zoom:100,panX:0,panY:0});
+const frames=views.map(v=>({image:defaults(v,'image'),mesh:defaults(v,'mesh'),original:defaults(v,'original')}));
+let current=0,mode='image',overlay=false,modelName='',renderer=null,drag=null;
+const pose=()=>frames[current][mode];
+function position(img,src){
+ const [x,t,b]=src.frame, factor=90/(b-t);
+ img.src=src.data;
+ img.style.width=src.width*factor*1.25+'%';
+ img.style.top=50-(t+b)/2*factor+'%';
+ img.style.left=50-x*factor*1.25+'%';
+}
+function pressed(id,yes){$(id).setAttribute('aria-pressed',String(yes))}
+function markPosition(){
+ const v=views[current],m=v.marks[+$('marker').value],p=pose();
+ const off=mode!=='image'||!m;
+ $('delta').hidden=$('pointA').hidden=$('pointB').hidden=off;
+ if(off)return;
+ // Express both points in percentages of viewport height, before shared pan/zoom.
+ function point([cx,t,b],x,y){const k=90/(b-t);return [(x-cx)*k,(y-(t+b)/2)*k]}
+ function show(el,x,y){el.style.left=50+1.25*x+'%';el.style.top=50+y+'%'}
+ const [ax,ay]=point(v.photo.frame,m[1],m[2]);
+ const [bx,by]=point(v.reference.frame,m[3],m[4]);
+ const a=p.roll*Math.PI/180,s=p.scale/100;
+ const x=.8*p.x+s*(Math.cos(a)*bx-Math.sin(a)*by),y=p.y+s*(Math.sin(a)*bx+Math.cos(a)*by);
+ show($('pointA'),ax,ay);show($('pointB'),x,y);
+ const px=(v.photo.frame[2]-v.photo.frame[1])/90;
+ const dx=Math.round((x-ax)*px),dy=Math.round((y-ay)*px);
+ $('distance').textContent='Grigio rispetto alla foto · '+Math.abs(dx)+' px '+(dx<0?'a sinistra':'a destra')+', '+Math.abs(dy)+' px '+(dy<0?'in alto':'in basso');
+}
+function place(){
+ const p=pose();
+ for(const el of document.querySelectorAll('.layer'))
+  el.style.transform='translate('+p.panX+'%,'+p.panY+'%) scale('+p.zoom/100+')';
+ const moving=document.querySelector('.move');
+ moving.style.transform='translate('+p.x+'%,'+p.y+'%)';
+ $('reference').style.transform='rotate('+p.roll+'deg) scale('+p.scale/100+')';
+ moving.style.opacity=overlay?$('fade').value/100:1;
+ markPosition();
+ $('fadeOut').value=$('fade').value+'%';
+ $('zoomOut').value=p.zoom+'%';
+ for(const key of fields)$(key+'Out').value=p[key]+(key==='scale'?'%':'°');
+}
+function update(){
+ const v=views[current], mesh=mode!=='image', gray=mode==='mesh';
+ const target=gray?v.reference:v.photo;
+ $('counter').textContent='Vista '+(current+1)+' / '+views.length;
+ $('label').textContent=v.label;
+ $('note').textContent=gray?'Allinea il busto intero al grigio, poi ingrandisci il volto. Controlla palpebre, naso, labbra, mento e tensione del collo senza spostare il modello.':mesh?'Allinea la base e la sommità alla foto. Verifica occhi, mento, drappo e ciocche.':v.note;
+ $('target').textContent=$('photo').alt=gray?'Riferimento grigio':'Foto originale';
+ $('meta').textContent=target.width+' × '+target.height+' px · '+(gray?'Vista generata':target.focal_mm?'Focale EXIF '+target.focal_mm+' mm':'Focale assente');
+ $('markers').hidden=mesh||!v.marks.length;
+ $('marker').replaceChildren(new Option('Nascondi i punti',-1),...v.marks.map((m,i)=>new Option(m[0],i)));
+ $('marker').value=frames[current].mark??(v.marks.length?'0':'-1');
+ $('aname').textContent=target.name;
+ $('bname').textContent=mesh?modelName:v.reference.name;
+ $('kind').textContent=mesh?'Modello 3D':'Riferimento 2D';
+ $('adjust').textContent=mesh?'Inquadratura del modello':'Posizione del riferimento 2D';
+ position($('photo'),target);position($('ref'),v.reference);
+ $('canvas').hidden=$('camera').hidden=!mesh;
+ $('reference').hidden=mesh;
+ $('panes').classList.toggle('overlay',overlay);
+ $('fadeBox').hidden=!overlay;
+ pressed('side',!overlay);pressed('overlay',overlay);pressed('model',gray);pressed('original',mode==='original');pressed('source',!mesh);
+ views.forEach((v,i)=>pressed('view'+i,i===current));
+ $('zoom').value=pose().zoom;
+ for(const k of fields)$(k).value=pose()[k];
+ place();if(mesh)renderer.draw(pose());
+}
+views.forEach((v,i)=>{
+ const b=document.createElement('button');b.textContent=v.label;b.id='view'+i;
+ b.onclick=()=>{current=i;update()};$('views').appendChild(b);
+});
+$('side').onclick=()=>{overlay=false;update()};
+$('overlay').onclick=()=>{overlay=true;update()};
+$('source').onclick=()=>{mode='image';update()};
+$('model').onclick=()=>{mode='mesh';update()};
+$('original').onclick=()=>{mode='original';update()};
+$('fade').oninput=place;
+$('marker').onchange=()=>{frames[current].mark=$('marker').value;markPosition()};
+$('zoom').oninput=()=>{
+ const p=pose(),z=+$('zoom').value;
+ p.panX=z===100?0:p.panX*z/p.zoom;p.panY=z===100?0:p.panY*z/p.zoom;p.zoom=z;place();
+};
+$('reset').onclick=()=>{
+ frames[current][mode]=defaults(views[current],mode);
+ $('fade').value=50;update();
+};
+let queued=false;
+for(const k of fields)$(k).oninput=()=>{
+ pose()[k]=+$(k).value;place();
+ if(mode!=='image'&&!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(mode!=='image')renderer.draw(pose())})}
+};
+for(const el of document.querySelectorAll('.window')){
+ el.ondblclick=e=>{
+  const p=pose(),rect=el.getBoundingClientRect();
+  if(p.zoom===100){
+   p.panX=(.5-(e.clientX-rect.left)/rect.width)*250;
+   p.panY=(.5-(e.clientY-rect.top)/rect.height)*250;p.zoom=250;
+  }else{p.panX=p.panY=0;p.zoom=100}
+  $('zoom').value=p.zoom;place();
+ };
+ el.onpointerdown=e=>{
+  el.setPointerCapture(e.pointerId);
+  const together=e.shiftKey||(!overlay&&!el.closest('#candidate'));
+  const dest=pose(),kx=together?'panX':'x',ky=together?'panY':'y';
+  drag={dest,kx,ky,sx:e.clientX,sy:e.clientY,x:dest[kx],y:dest[ky],factor:together?100:10000/dest.zoom};
+ };
+ el.onpointermove=e=>{
+  if(!drag||!el.hasPointerCapture(e.pointerId))return;
+  drag.dest[drag.kx]=drag.x+(e.clientX-drag.sx)*drag.factor/el.clientWidth;
+  drag.dest[drag.ky]=drag.y+(e.clientY-drag.sy)*drag.factor/el.clientHeight;
+  place();
+ };
+ el.onlostpointercapture=()=>{drag=null};
+}
+update();
+
+// Process binary STL in batches to avoid a second full CPU copy of a dense scan.
+async function loadSTL(file){
+ if(file.size<134)throw Error('File troppo piccolo per uno STL binario.');
+ const header=new DataView(await file.slice(0,84).arrayBuffer());
+ const count=header.getUint32(80,true);
+ if(!count||84+count*50!==file.size)throw Error('Serve uno STL binario completo. Controlla il formato del file.');
+ const gl=$('canvas').getContext('webgl2',{alpha:true,antialias:true});
+ if(!gl)throw Error('WebGL 2 non disponibile in questo browser. Il confronto 2D resta attivo.');
+ const program=gl.createProgram();
+ function shader(type,src){
+  const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program,s);gl.deleteShader(s);
+ }
+ const buffer=gl.createBuffer();
+ try{
+  shader(gl.VERTEX_SHADER,`#version 300 es
+   layout(location=0) in vec3 vertex;
+   uniform vec3 center,angle;
+   uniform float span,scale,perspective;
+   out vec3 pos;
+   void main(){
+    vec3 v=(vertex-center)/span;
+    vec3 c=cos(angle),s=sin(angle);
+    float side=c.x*v.x+s.x*v.y, depth=s.x*v.x-c.x*v.y;
+    float up=c.y*v.z-s.y*depth;
+    pos=vec3(c.z*side+s.z*up,c.z*up-s.z*side,c.y*depth+s.y*v.z);
+    float w=1.0-perspective*pos.z;
+    // Keep depths distinct even in orthographic mode, where w is constant.
+    gl_Position=vec4(pos.xy*vec2(1.25,1.0)*1.8*scale,-0.1*pos.z,w);
+   }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+   precision highp float;
+   in vec3 pos;
+   out vec4 color;
+   void main(){
+    vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+    if(n.z<0.0)n=-n;
+    float light=0.28+0.57*max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.6))))+0.14*n.z;
+    color=vec4(vec3(0.96,0.93,0.88)*light,1.0);
+   }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,count*36,gl.STATIC_DRAW);
+  const check=()=>{if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Memoria grafica insufficiente o WebGL interrotto.')};
+  check();
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<count;i+=65536){
+   const n=Math.min(65536,count-i);
+   const raw=new DataView(await file.slice(84+50*i,84+50*(i+n)).arrayBuffer());
+   const vertices=new Float32Array(9*n);
+   for(let j=0;j<n;j++)for(let k=0;k<9;k++){
+    const a=k%3,x=raw.getFloat32(j*50+12+4*k,true);
+    if(!Number.isFinite(x))throw Error('Coordinate non valide nel modello.');
+    lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x);vertices[j*9+k]=x;
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+   gl.bufferSubData(gl.ARRAY_BUFFER,i*36,vertices);check();
+   $('status').textContent='Lettura STL · '+Math.round(100*(i+n)/count)+'%';
+  }
+  const span=hi[2]-lo[2];
+  if(span<=0)throw Error('Lo STL non ha estensione verticale lungo Z.');
+  const center=lo.map((x,i)=>(hi[i]+x)/2);
+  const loc=k=>gl.getUniformLocation(program,k);
+  return {count,dispose(){gl.deleteBuffer(buffer);gl.deleteProgram(program)},draw(p){
+   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+   gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform3fv(loc('center'),center);gl.uniform1f(loc('span'),span);
+   gl.uniform3fv(loc('angle'),[p.yaw,p.pitch,p.roll].map(a=>a*Math.PI/180));
+   gl.uniform1f(loc('scale'),p.scale/100);
+   gl.uniform1f(loc('perspective'),1.8*Math.tan(p.fov*Math.PI/360));
+   gl.drawArrays(gl.TRIANGLES,0,count*3);
+  }};
+ }catch(error){gl.deleteBuffer(buffer);gl.deleteProgram(program);throw error}
+}
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file)return;
+ $('open').disabled=true;
+ try{
+  const loaded=await loadSTL(file);
+  if(renderer)renderer.dispose();renderer=loaded;modelName=file.name;
+  $('model').disabled=$('original').disabled=false;
+  $('status').textContent=modelName+' · '+renderer.count.toLocaleString('it-IT')+' triangoli';
+  mode='mesh';update();
+ }catch(e){$('status').textContent=e.message}
+ finally{$('open').disabled=false;$('file').value=''}
+};
+</script>
+</body>
+</html>

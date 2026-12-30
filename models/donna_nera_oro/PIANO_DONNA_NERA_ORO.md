@@ -1,14 +1,33 @@
 # Piano Operativo — Scultura Donna Nera e Oro (15 cm) su RTX 3090 + Snapmaker U1
 
-Piano passo-passo verificato sulle documentazioni ufficiali (**Microsoft TRELLIS.2-4B**, **`pwilkin/trellis.cpp`**, **Snapmaker U1**, **Snapmaker Orca**) e allineato alla repo `snapmaker_AI_Agent` (`feature/artwork-pipeline`).
-
-> **Come avviare l'agente stasera sulla RTX 3090:**
-> Dopo `git pull`, chiedi al tuo agente:
-> *"Leggi `AGENTS.md`, `PROJECT_INDEX.md` e `models/donna_nera_oro/PIANO_DONNA_NERA_ORO.md`. Verifica il PC (`u1 doctor` e `u1 route photo --views 3 --need-slice`), dimmi cosa manca prima di installare qualsiasi cosa e guidami fino al `.3mf` definitivo ad altissima qualità."*
-
 > **Hub di ricerca aperto (per Astra / agenti frontier):** per il quadro trasversale su tutti e 3 i flussi (descrizioni → 3D, immagini → 3D, modifiche a file esistenti) e le ipotesi aperte da verificare su documentazione ufficiale, parti da [`docs/PIPELINE_RND.md`](../../docs/PIPELINE_RND.md). Questo documento conserva invece **integralmente** lo storico dei test e degli errori del benchmark `donna_nera_oro` per non ripetere vicoli ciechi.
 
-> **Nota Git temporanea:** su questo branch (`feature/artwork-pipeline`) sono tracciati i 4 input originali (`input_orig/*.jpg`), gli 8 input clay (`input_clean/`, `input_butterflies/`), le 2 tavole comparative (`CONFRONTO_ORIG_LOCALE_VS_RODIN.png`, `CONFRONTO_LOCALE_VS_RODIN.png`), i 2 target Rodin (`rodin_orig_mcp/`, `rodin_mv/`) e questo piano, così da averli subito con `git pull` su qualsiasi PC di ricerca. Le cartelle `run_*`, `input_orig/cutouts/`, i `.glb`, `.stl`, `.3mf` e `.gcode` generati restano esclusi da `.gitignore`. Prima di un eventuale merge su `main`, escludere `models/donna_nera_oro/` dal merge pubblico per mantenere `main` privo di casi personali.
+> **Nota Git temporanea:** su questo branch (`feature/artwork-pipeline`) sono tracciati i 4 input originali (`input_orig/*.jpg`), gli 8 input clay (`input_clean/`, `input_butterflies/`), la mappa di confronto ([riferimenti.json](riferimenti.json)), le 2 tavole comparative (`CONFRONTO_ORIG_LOCALE_VS_RODIN.png`, `CONFRONTO_LOCALE_VS_RODIN.png`), i 2 target Rodin (`rodin_orig_mcp/`, `rodin_mv/`) e questo piano, così da averli subito con `git pull` su qualsiasi PC di ricerca. Il rapporto privato `confronto.html`, le cartelle `run_*`, `input_orig/cutouts/`, i `.glb`, `.stl`, `.3mf` e `.gcode` generati restano esclusi da `.gitignore`. Prima di un eventuale merge su `main`, escludere `models/donna_nera_oro/` dal merge pubblico per mantenere `main` privo di casi personali.
+
+### Fonti originali & Confronto locale ripetibile (`u1 compare-views`)
+
+Le quattro foto originali (`1200 × 1600 px`, senza focale EXIF utilizzabile) sono ora tracciate in `input_orig/` (identiche bit-a-bit alle copie di origine in `Vendita3D/_media_repo/scultura_donna_nera_oro/`). I nomi dei file `01` e `02` traggono in inganno; le immagini grigie da `1024 × 1024` sono elaborazioni utili per isolare dove nascono le derive.
+
+| Inquadratura | Foto tracciata in `input_orig/` | Cosa verificare |
+| --- | --- | --- |
+| Fronte | `input_orig/scultura_donna_nera_oro_v1.jpg` | Identità del volto, collo, drappeggio, cinque farfalle e distanza fra mento e ali |
+| Tre quarti destro | `input_orig/02_scultura_donna_nera_oro_retro.jpg` | Sporgenza apparente di naso e labbra, mandibola, taglio laterale del busto, attacchi delle ali |
+| Retro | `input_orig/01_scultura_donna_nera_oro_lato.jpg` | Chignon e rosa, aperture tra le ciocche, estremità dei ricci, spalla ancora visibile |
+| Profilo sinistro | `input_orig/03_scultura_donna_nera_oro_profilo.jpg` | Occlusione del viso, profilo dei capelli e farfalle di taglio. Nel grigio il naso e le labbra sono esposti |
+
+Per generare o aggiornare il visualizzatore offline [confronto.html](confronto.html) su qualsiasi PC (usa i percorsi locali in [riferimenti.json](riferimenti.json)):
+
+```powershell
+python scripts/u1 compare-views models/donna_nera_oro/riferimenti.json -o models/donna_nera_oro/confronto.html
+```
+
+L'HTML incorpora le otto immagini confrontate, resta escluso da Git e va mantenuto privato (non pubblicarlo). **Fronte → Sovrapponi** permette di esaminare otto coppie di punti manuali; a impostazioni iniziali la farfalla accanto al mento nel grigio è circa 99 px a destra e 80 px più in basso rispetto alla foto e il bordo centrale del drappo circa 59 px più in alto (scarti che includono prospettiva e incertezza manuale: non convertirli in mm né applicarli ai vertici). **Apri STL → Grigio e STL** sovrappone il modello binario con Z verticale in WebGL 2 (doppio clic sul viso per zoom sincronizzato); **Foto e STL** mantiene una seconda camera indipendente per ogni scatto. Le impostazioni del visualizzatore non modificano la generazione.
+
+### Nota storica — Decisione del 18 dicembre 2026 (prova preliminare Rodin A, poi superata dalle Sessioni 2–3)
+
+- **Versione A (18 dic):** l'utente ha eseguito in Rodin una generazione da 0,5 crediti con **Thinking Effort High** fornendo il solo fronte clay (`9,5/10` sul fronte in anteprima; retro diverso dal desiderato). Nelle Sessioni 2–3 del 19 dicembre sono poi stati acquisiti e tracciati i target completi 360° **`rodin_mv/` (`~9/10`)** e **`rodin_orig_mcp/` (`10/10` dalle foto originali)**.
+- **Criterio confermato per il confronto:** distinguere sempre la deriva *foto → grigio* dalla deriva *grigio → 3D* (o *foto → 3D*), verificando sempre geometria senza texture su tutte le 7 viste.
+- **Costi e limiti verificati il 18 dicembre 2026:** su [Hyper3D](https://hyper3d.ai/pricing) anteprima gratuita fino a Medium, High 0,5 crediti / Extreme High 1 credito (1,50 USD/credito); su [fal.ai Rodin v2.5](https://fal.ai/models/fal-ai/hyper3d/rodin/v2.5) 0,40 USD + 0,80 USD HighPack (evitare HighPack per shape-only perché migliora solo le texture). Nessun invio cloud o stampa senza consenso esplicito per singolo lavoro.
 
 ---
 
@@ -50,31 +69,15 @@ Applicati **`--band 1`** (`eps = 0,0009794`, 2× più inciso rispetto a `0,00196
 | **`run_MV4_bf_1024_s42`** | 4 (`0°/90°/180°/270°`) | `323,9 s` (`5m24s`) | `484,6 s` (`8m05s`) | `4,36M` (`8` corpi: `body_01` 218 MB + 7 micro-schegge) | **`0,174 / 0,749 / 1,367 mm`** | Pelle liscia (zero faccette), retro fedele a `back.jpg`, 5/5 farfalle presenti; ma palpebre marcate, orecchio coperto, **identità facciale e anatomia ancora lontane dall'originale**, e **fondo cavo da busto in ceramica** (`bed_contact_area_mm2 = 47,1 mm²`). |
 | **`run_MV3_bf_1024_s42`** | 3 (`0°/90°/180°`) | `275,8 s` (`4m36s`) | `410,4 s` (`6m50s`) | `4,73M` (`1` corpo) | **`0,174 / 0,741 / 1,338 mm`** | Migliore superficie/retro rispetto a SV, ma **voto utente reale: `5 / 10`** (ben sotto la soglia minima `8 / 10`) e 2/5 farfalle perse (spalla destra e petto basso). |
 
-#### Verdetto reale utente dopo Strada 1 (`run_MV3_bf_1024_s42`): **`5 / 10`** *(soglia minima accettabile: **`≥ 8 / 10`**)*
+#### Giudizio del 17 dicembre su `run_MV3_bf_1024_s42` · 5/10 rispetto alla soglia di allora di 8/10
 - **Valutazione esplicita dell'utente:** *"con `run_MV3_bf_1024_s42` siamo a un 5 su 10... dobbiamo arrivare almeno a 8 su 10 per stare nella decenza... L'obiettivo dell'11 su 10 mi sembra veramente irrealizzabile dopo questa sera."*
 - **Errori puntuali ancora irrisolti rispetto agli originali (anche con Multi-View):**
   1. **Identità del volto:** la superficie ora è tecnicamente decente/liscia, **ma resta comunque un'altra ragazza** — il condizionamento semantico DINOv3 di TRELLIS.2 continua a re-immaginare i lineamenti invece di preservare l'identità esatta di `front.jpg`.
   2. **Scollamento / anatomia del seno:** il seno alla sua sinistra dovrebbe risultare quasi tutto scoperto fino a intravedere parte del capezzolo / rilievo anatomico, mentre nella ricostruzione il drappeggio copre e altera il taglio del busto.
   3. **Tensione del collo e direzione del mento:** ancora leggermente diverse dall'originale (cambia l'espressività e la postura del ritratto).
-  4. **Compromesso farfalle vs volto + fondo cavo:** `MV3` migliora leggermente il volto ma perde 2 farfalle su 5; `MV4` tiene tutte e 5 le farfalle ma peggiora le palpebre e lascia 7 micro-schegge; in entrambi i run `--band 1` multi-vista produce un **fondo cavo** (`47 mm²` di appoggio sul solo anello esterno, da chiudere via booleana prima di qualsiasi stampa).
+  4. **Farfalle e fondo cavo.** MV3 perde due farfalle e MV4 conserva tutte e cinque con sette frammenti. Il valore di 47,1 mm² di appoggio è documentato per MV4. Il fondo cavo è accettato, con verifiche di stabilità ancora aperte.
 
 **Nota tecnica verificata su `post-replay.exe` (MSVC):** il target `post-replay.exe` si compila in ~2 s, ma in upstream `src/post_replay.cpp:206` la somma `fread(&V)+fread(&F)+fread(&Mv)+fread(&res)` ha ordine di valutazione non specificato in C++ e MSVC `/O2` la valuta da destra a sinistra (uscendo silenziosamente con `rc=1` sui file `.post`). Il fallback `manifold3d.simplify(max_ext * 0.0001)` ha comunque dimezzato `edge_p99` (`2,91 → 1,34 mm`) ed eliminato le faccette sulla pelle; il vero collo di bottiglia **non** è più la densità della mesh ma la **fedeltà generativa di TRELLIS.2 su ritratti/anatomia**.
-
-### 6. Temi aperti e piste architetturali per il confronto con Astra (Sessione 2 — obiettivo minimo `≥ 8 / 10`)
-
-Obiettivo condiviso: non accontentarsi di un generatore one-shot DINOv3 a scatola chiusa, ma costruire una **pipeline attiva replicabile** che sfrutti davvero i **24 GB VRAM della RTX 3090** per raggiungere fedeltà scultorea `≥ 8–9 / 10` su ritratti e anatomia.
-
-1. **Stadio A — Motori 3D alternativi NON basati solo su cross-attention DINOv3 (compatibili licenza UE):**
-   - **Normal-bridged / surface-first in locale (RTX 3090):** valutare **Hi3DGen** (progettato per geometria ad alta fedeltà tramite *Normal Bridging*: stima prima una normal map ad alta risoluzione e genera la mesh da quella — ideale su render clay grigio opaco dove ogni ombra è pura geometria), oltre a **`--model pixal3d`** (*view-aligned pixel projection*) e **`--model direct3d`** (`Direct3D-V3` sparse surface refinement fino a `1536³`, applicabile anche via `--coarse-mesh` sopra una mesh multi-view; entrambi già presenti nel binario `trellis-cli.exe`, richiedono download pesi con consenso). *(Hunyuan3D 2.0/2.1 resta escluso in UE per restrizione territoriale della licenza Community.)*
-   - **Cloud frontier Multi-View (opt-in a pagamento):** benchmark comparativo su **Rodin Gen-2 / Tripo / Meshy v6 Multi-View** (`--engine fal-meshy --allow-paid-cloud`) sugli stessi 4 clay 360° per misurare il tetto attuale di mercato su volto, mento e seno.
-2. **Stadio B — Raffinazione Attiva su RTX 3090 (24 GB VRAM):**
-   - **Differentiable Inverse Rendering / Normal-Guided Sculpting (PyTorch + `nvdiffrast` / PyTorch3D):** partire dalla migliore mesh 360°, stimare mappe di normali ad alta definizione (`StableNormal` / `Marigold`) sulle 4 viste clay e ottimizzare direttamente i vertici via discesa del gradiente (loss su silhouette + normali + shading clay diffuso + regolarizzazione Laplaciana/ARAP) per vincolare fisicamente volto, inclinazione del mento, tensione del collo e scollatura del seno ai pixel reali.
-   - **Alternativa Multi-Vista Densa (12–16 viste orbitali coerenti + ricostruzione neurale):** se il generatore 2D riesce a produrre 12–16 viste coerenti ogni 22–30° (più anello dall'alto), ricostruire la scultura via **2D Gaussian Splatting / NeuS2** (triangolazione geometrica reale, azzerando le allucinazioni sul volto).
-3. **Stadio C — Ritocco chirurgico in Blender headless (`bpy`) in loop visivo (`overlay diff`) & preparazione FDM:**
-   - Allineamento camera su `front.jpg` / `right.jpg` / `left.jpg` con controllo visivo in trasparenza (*overlay diff*) per rifiniture mirate (angolo testa/mento, scollatura e rilievo anatomico del seno sinistro).
-   - Strategia **busto `input_clean` al massimo dettaglio + 5 farfalle dedicate** generate da heightmap/curve ad alta incisione (spessore garantito `≥ 1,0–1,2 mm` per ugello `0,4 mm`, doratura pulita sul tavolo o unione booleana).
-   - Chiusura del fondo cavo (`47 mm²`) mediante piedistallo circolare pieno tornito via booleana (`bed_contact_area_mm2 ≥ 3000 mm²`) prima di `.3mf` e slicing Qualità Galleria su Snapmaker U1.
-4. *(Solo verifica secondaria)*: eventuale test TRELLIS.2 `MV4`/`MV3` a `1536` + multi-seed (bassa probabilità di superare da solo il muro `8/10` sull'identità facciale DINOv3).
 
 ---
 
@@ -212,25 +215,13 @@ Eseguita l'intera **Prima sessione** di [docs/PIANO_MIGLIORIE_3D.md](../../docs/
 
 ---
 
-## Dove dobbiamo arrivare (Obiettivo Finale & Criteri di Successo)
+## Archivio delle prove iniziali (Protocollo TRELLIS.2 & Slicer)
 
-**Traguardo:** produrre una **Scultura Donna Nera e Oro alta `150 mm`** stampata monocolore nero sulla **Snapmaker U1** e dorata a mano sulle farfalle che sia **visivamente uguale o superiore alle foto di riferimento** — sfruttando al massimo i 24 GB della **RTX 3090** (inclusa spinta **`--multiview` a 360°** e test **`1536`**).
+Le fasi successive conservano il protocollo iniziale TRELLIS.2, i comandi ripetibili e le ipotesi di partenza per lo slicer (17–18 dicembre). I collaudi su Pixal3D/Direct3D-V3 e lo slicing reale su Snapmaker Orca 2.4.2 sono documentati nelle sessioni successive (vedi sopra e `docs/KNOWLEDGE.md`); restano aperti il multi-vista a `1536`, le pipeline composite in `docs/PIPELINE_RND.md` e la validazione su stampa fisica.
 
-Il lavoro è **COMPLETATO** solo quando supera tutti e 4 questi gate oggettivi:
+## 0. Inventario delle otto viste sintetiche
 
-1. **Geometria 3D da scultura (`part.stl`):**
-   - Tutte e **7 le preview PNG** (`iso`, `front`, `right`, `rear`, `left`, `top`, `bottom`) approvate a occhio: volto sereno e nitido (palpebre, labbra, naso, orecchio elfico), clavicole lisce, **retro dei capelli fedele a `input_clean/back.jpg`** (non piatto o inventato!), corona di roselline leggibile, 5 farfalle nitide (o integrate o pronte come corpi dedicati).
-   - `dfam.json` completamente verde: `watertight: true`, `fits_safe_bed: true`, `bed_contact_area_mm2 ≥ 3000 mm²` (base circolare perfettamente piana), `min_wall_mm ≥ 0,8 mm`.
-2. **Massima spinta dell'hardware RTX 3090 (non accontentarsi del primo output):**
-   - Confronto reale tra **Marcia 1** (Single-View `1024` / `1536`) e **Marcia 2** (**`--multiview` locale compilato a 3 e 4 viste** a `1024` / `1536`), scegliendo il vincitore oggettivo tra busto con farfalle integrate vs busto pulito + farfalle dedicate.
-3. **Slicing "Qualità Galleria" su Snapmaker U1 (`part.3mf` + `.gcode.3mf`):**
-   - `u1 check-gcode` verde, PLA Matte Nero su **`T0` (Toolhead 1)**, layer `0,10–0,12 mm` (o adaptive `0,08–0,16 mm`), cucitura sul retro, tree supports calibrati per stacco pulito, confronto tempi/grammi tra varianti approvate via `u1 compare-slices`.
-4. **Pezzo fisico finito e dorato a mano:**
-   - Superficie pelle/viso più pulita delle foto originali (zero scalini FDM visibili grazie al PLA Matte + layer fine) e 5 farfalle in oro brillante ad alto contrasto.
-
----
-
-## 0. Inventario Asset Pronti (8/8 — entrambi i set 360° completi, `1024×1024` RGB su `#FFFFFF`)
+Gli angoli indicano gli slot del generatore. Non sono misure di posa delle fotografie.
 
 ```text
 models/donna_nera_oro/
@@ -247,14 +238,7 @@ models/donna_nera_oro/
     └── left.jpg                # 270° — 1024×1024 (3 farfalle lato sx perfette)
 ```
 
-**Verifica convenzione azimuth ufficiale (`pwilkin/trellis.cpp` / `u1 photo`):**
-`u1 photo front right back [left]` mappa esattamente `front=0°`, `right=90°` (camera a destra dell'osservatore), `back=180°`, `left=270°` (camera a sinistra dell'osservatore). Entrambi i set (`input_clean/` e `input_butterflies/`) sono allineati al 100% con questo ordine e pixel-locked tra loro.
-
-### Controllo qualità multi-vista già eseguito (cosa controllare nelle preview 3D)
-1. **Angolo di `left.jpg` (`270°`) in entrambi i set:** è leggermente ruotata (~30° verso il fronte rispetto a un 270° puro). In più, in `input_butterflies/left.jpg` non sporge il bordo della farfalla sulla spalla opposta (visibile invece in `front.jpg` e `right.jpg`). **Azione:** in `--multiview` confronta sempre **3 viste (`front right back`)** vs **4 viste (`front right back left`)** per verificare se `MV3` tiene più pulita la spalla opposta o se `MV4` vince sulle 3 farfalle del lato sinistro.
-2. **Farfalla tempia destra (alta a dx in `front.jpg` / alta a sx in `back.jpg`):** in `front.jpg` sporge di taglio, in `right.jpg` è leggermente più adagiata sui capelli, in `back.jpg` sporge verso l'alto in modo più pronunciato (come nella foto originale). **Azione:** ispeziona con attenzione quella zona su `preview/rear.png` e `preview/right.png` — se il multi-view la impasta o la sdoppia, puoi riprovare `MV3` o fare un singolo re-roll di `back.jpg`/`right.jpg`.
-
----
+Il comando `u1 photo front right back [left]` tratta le viste come 0°, 90°, 180° e 270°. Lo scatto destro è un tre quarti. Il profilo sinistro sintetico mostra dettagli nascosti nell'originale e omette la farfalla sulla spalla opposta. L'ordine corretto dei file non garantisce coerenza geometrica. Non assegnare questi angoli alle foto come dati calibrati.
 
 ## Fase 1 — Preparazione PC con RTX 3090 (verifica + consenso prima di scaricare)
 
@@ -323,7 +307,7 @@ python scripts/u1 doctor
 
 ## Fase 3 — Marcia 2: Spinta Massima `--multiview` a 360° sulla RTX 3090 (Target Qualità Top)
 
-Qui spremiamo fino in fondo la tua **RTX 3090** usando tutte le angolazioni reali (`0° / 90° / 180° [/ 270°]`), così **anche il retro dei capelli, lo chignon, i profili e le farfalle laterali sono condizionati dalle immagini vere** invece che inventati da una vista sola.
+Il test seguente usa angoli nominali fissi sulle immagini grigie. Serve a riprodurre le prove precedenti.
 
 ### Step 3A — Controllo toolchain e build `trellis-cli` multi-view (commit fissato `6b9d57fb`)
 Apri una **Developer PowerShell for VS (x64)** (con Visual Studio Desktop C++ / MSVC `cl.exe`, Windows SDK, CUDA Toolkit `nvcc`, `git`, `cmake`, `ninja` nel `PATH`) nella cartella di `snapmaker_AI_Agent`:
@@ -340,7 +324,7 @@ python scripts/u1 doctor
 Obiettivo: **`tiers.ai3d_local_multiview: true`**.
 
 ### Step 3B — Generazioni Multi-View sul set `input_clean` (già pronto a 360°!)
-Confronta **3 viste** (`0°/90°/180°`, ortogonalità massima) vs **4 viste** (`0°/90°/180°/270°`), a `1024` e (se VRAM ok) `1536`:
+Confronto storico fra tre e quattro viste sintetiche, con incidenze nominali e risoluzioni 1024 e 1536. Le prove a 1536 in multi-vista sono ancora aperte.
 
 ```powershell
 # 3 viste pulite (0° / 90° / 180°) — 1024 e 1536
@@ -404,7 +388,7 @@ Confronta fianco a fianco le 7 PNG (`preview/`) del miglior run `*_bf_*` vs il m
 | **Ali nitide, ben staccate, spessore ≥ 0,8 mm** | **Tieni il pezzo unico `*_bf_*`** | Zero assemblaggio: stampa monocolore nero in un colpo solo + doratura a mano. |
 | **Ali sfocate/raddoppiate o troppo sottili** | **Usa il miglior busto `*_clean_*` + 5 farfalle STL nitide** | Qualità massima su viso, capelli e nervature: stampale a parte a `0,08 mm`, dorale sul tavolo senza sporcare i capelli e incollale (oppure fondile in pezzo unico con `u1 mesh boolean busto.stl farfalle.stl --op union -o part_unito.stl`). |
 
-**Pulizia finale dal `raw.glb` vincente (mai rigenerare se cambia solo base o particelle!):**
+**Esempio storico di pulizia dal GLB** — Controllare prima i corpi separati e preservare la cavità. Eseguire i comandi solo su una copia se il taglio è necessario.
 ```powershell
 # Se --keep-parts ha lasciato micro-granelli staccati o vuoi base più netta:
 python scripts/u1 mesh repair models/donna_nera_oro/<run_vincente>/ai3d/raw.glb `
@@ -413,7 +397,7 @@ python scripts/u1 mesh repair models/donna_nera_oro/<run_vincente>/ai3d/raw.glb 
 python scripts/u1 preview models/donna_nera_oro/final/part.stl -d models/donna_nera_oro/final/preview
 python scripts/u1 dfam models/donna_nera_oro/final/part.stl
 ```
-Verifica che `dfam.json` sia verde (`watertight: true`, `min_wall_mm ≥ 0.8`, `bed_contact_area_mm2` ampia, `fits_safe_bed: true`). Evita `u1 mesh voxel` salvo mesh irrecuperabile (ammorbidisce i micro-rilievi).
+Preserva l'originale e controlla che un eventuale taglio non modifichi il profilo della base. Verifica `watertight`, `min_wall_mm ≥ 0,8`, `bed_contact_area_mm2`, `fits_safe_bed`, tutte le parti e la cavità. Usa `--largest` soltanto dopo aver escluso dettagli intenzionali fra i corpi minori. Fermati per approvazione visiva prima di `handoff`.
 
 **Handoff `.3mf` per Snapmaker Orca (`T0` = Toolhead 1):**
 ```powershell

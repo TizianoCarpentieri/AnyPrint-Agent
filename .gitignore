@@ -23,6 +23,8 @@ artifacts/**
 models/**
 !models/.gitkeep
 !models/README.md
+!models/donna_nera_oro/
+!models/donna_nera_oro/riferimenti.json
 profiles/local/
 profiles/from-printer/
 vendor/
