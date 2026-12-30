@@ -47,6 +47,10 @@ python scripts/u1 handoff -d models/<nome> \
 python scripts/u1 assemble models/<nome>/toolmap.json -o models/<nome>/part.3mf
 ```
 
+## 3MF già dipinti con Color Mixing
+
+Prima di consegnare un modello dipinto, segui i [controlli per Color Mixing](../../docs/KNOWLEDGE.md#3mf-dipinti-e-color-mixing). Conta separatamente le bobine fisiche e le miscele virtuali. Gli ID delle miscele non sono testine aggiuntive. Se manca lo slicer, allega la tabella delle ricette e indica che l'importazione e il primo strato restano da verificare.
+
 ## Dopo l'handoff
 
 - Viene generata la card personalizzata per lo slicer attivo (`APRI_IN_ORCA.md`, `APRI_IN_PRUSASLICER.md`, `APRI_IN_BAMBU_STUDIO.md`, ecc.) con tabella parti/estrusori/materiali.

@@ -57,6 +57,7 @@ Follow this order on every new PC or new request:
 - Preserve fine detached features with `--keep-parts` and check each body in `u1 dfam toolmap.json`. A curved pole is not a flat base. Check `bed_contact_area_mm2` and inspect closure layer by layer before recommending hollow interiors. Only compare time and grams among visually approved slices.
 - If CAD exports a sphere with degenerate pole triangles, run `u1 mesh repair` on a copy. Repeat `preview` and `dfam` and verify the cavity and wall before handoff.
 - When auditing or sharing `.3mf` projects for Snapmaker U1, inspect `paint_seam` attributes inside `3D/Objects/*.model` (not only `seam_position`), export natively with matching **Snapmaker Orca 2.4.2** (`stainless_steel` on stock 0.4 mm nozzles, official `@Snapmaker U1` process/filament IDs, no `compatible_prints` key in `project_settings.config`; note Windows CLI auto-retries without `--export-3mf` in `slice.py` when Orca 2.4.2 hits `0xC0000005`), check tree supports against floating islands (`tree_support_wall_count = 1`, `25°`, `support_critical_regions_only = 0`, `organic` or `tree_slim`), and confirm full-height `extrusion_bbox` via `u1 check-gcode`.
+- For painted Color Mixing models, inspect every `.model` under `3D/`, including `3D/3dmodel.model`. Distinguish painted filament IDs and recipe notes from slicer presets. Verify virtual assignments after reopening in the target slicer and check the first layer in Preview before claiming it uses one color.
 
 ## Non-negotiable operating rules
 
