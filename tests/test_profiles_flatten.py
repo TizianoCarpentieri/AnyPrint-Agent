@@ -122,3 +122,35 @@ def test_sync_profiles_reads_utf8_bom_snapmaker_orca_profiles(tmp_path, monkeypa
     assert proc["name"] == "0.20mm Standard @Snapmaker U1 (0.4 nozzle)"
     fil = json.loads(Path(res["filaments"][0]).read_text(encoding="utf-8"))
     assert fil["name"] == "Snapmaker PLA Basic @U1 0.4 nozzle"
+
+
+def test_sync_profiles_enforces_machine_and_nozzle_and_asks_on_ambiguity(tmp_path, monkeypatch):
+    src = tmp_path / "vendor"
+    _write_json(src / "m04.json", {"type": "machine", "name": "Snapmaker U1 (0.4 nozzle)", "instantiation": "true"})
+    _write_json(src / "m06.json", {"type": "machine", "name": "Snapmaker U1 (0.6 nozzle)", "instantiation": "true"})
+    _write_json(src / "p_draft.json", {"type": "process", "name": "0.28mm Draft @Snapmaker U1", "instantiation": "true"})
+    _write_json(src / "p_std06.json", {"type": "process", "name": "0.20mm Standard @Snapmaker U1 (0.6 nozzle)", "instantiation": "true"})
+    _write_json(src / "f_gen.json", {"type": "filament", "name": "Generic PLA", "instantiation": "true", "filament_density": ["1.24"]})
+    _write_json(src / "f_u1_06.json", {"type": "filament", "name": "Generic PLA @U1 0.6 nozzle", "instantiation": "true", "filament_density": ["1.24"]})
+
+    monkeypatch.setenv("U1_PROFILE_PATH", str(tmp_path / ".u1" / "profile.json"))
+    prof = PrinterProfile(key="lab", nozzle_mm=0.6, min_wall_mm=1.2)
+    res = sync_profiles(root=tmp_path, profile=prof, source_dirs=[src], save_to_profile=False)
+    assert res["ok"] is True, res
+    assert res["details"]["machine"]["name"] == "Snapmaker U1 (0.6 nozzle)"
+    assert res["details"]["process"]["name"] == "0.20mm Standard @Snapmaker U1 (0.6 nozzle)"
+    assert res["details"]["filament"]["name"] == "Generic PLA @U1 0.6 nozzle"
+
+    # Mismatched nozzle (0.8 requested when only 0.4/0.6 exist) must fail instead of falling back to 0.4
+    prof_08 = PrinterProfile(key="lab", nozzle_mm=0.8, min_wall_mm=1.6)
+    res_miss = sync_profiles(root=tmp_path, profile=prof_08, source_dirs=[src], save_to_profile=False)
+    assert res_miss["ok"] is False and res_miss.get("needs_confirmation") is True
+
+    # Two equal-score 0.6 nozzle machines must halt and request confirmation
+    _write_json(src / "m06_hf.json", {"type": "machine", "name": "Snapmaker U1 HighFlow (0.6 nozzle)", "instantiation": "true"})
+    res_amb = sync_profiles(root=tmp_path, profile=prof, source_dirs=[src], save_to_profile=False)
+    assert res_amb["ok"] is False
+    assert res_amb.get("needs_confirmation") is True
+    assert "machine" in res_amb.get("ambiguous", {})
+    assert len(res_amb["ambiguous"]["machine"]) == 2
+

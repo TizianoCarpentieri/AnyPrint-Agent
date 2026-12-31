@@ -358,6 +358,12 @@ def test_route_unconfigured_profile_and_optional_voxel_hint(monkeypatch, capsys)
     assert by_id["pack_mesh_voxel"]["blocking"] is False and by_id["pack_mesh_voxel"]["requires_confirmation"] is True
     assert by_id["printer_profile"]["blocking"] is False and by_id["printer_profile"]["requires_confirmation"] is False
 
+    # With --need-slice on unconfigured printer, ready=False must carry a blocking printer_profile action.
+    res_sl = _call(capsys, "route", "cad", "--need-slice")
+    assert res_sl["ready"] is False
+    by_id_sl = {a["id"]: a for a in res_sl["missing_actions"]}
+    assert by_id_sl["printer_profile"]["blocking"] is True
+
 
 def test_trellis_pixal3d_and_direct3d_commands_and_y_up_post(tmp_path):
     import struct

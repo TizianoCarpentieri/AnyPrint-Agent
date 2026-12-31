@@ -126,3 +126,63 @@ def test_invalid_manifest_or_destination(tmp_path):
     spec.write_text(json.dumps({"views": [row]}))
     with pytest.raises(ValueError, match="html"):
         build_report(spec, tmp_path / "source.jpg")
+
+
+def test_lossless_jpeg_strip_null_fields_auto_orient_max_dim_and_en(tmp_path):
+    import numpy as np
+    from PIL.TiffImagePlugin import IFDRational
+
+    rng = np.random.default_rng(11)
+    arr = rng.integers(0, 256, size=(800, 600, 3), dtype=np.uint8)
+    jpg = tmp_path / "hires.jpg"
+    ex = Image.Exif()
+    ex[315] = "Private Name"
+    ex[37386] = IFDRational(10, 0)
+    Image.fromarray(arr).save(jpg, format="JPEG", quality=85, exif=ex)
+    with jpg.open("ab") as fh:
+        fh.write(b"SECRET_POST_EOI_TAIL")
+    ref = tmp_path / "ref.png"
+    Image.new("RGB", (600, 800), "gray").save(ref)
+
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps({
+        "title": None,
+        "views": [{"label": "Front", "note": None, "photo": {"file": "hires.jpg"}, "reference": {"file": "ref.png"}}],
+    }))
+    out = tmp_path / "out.html"
+    rep = build_report(spec, out)
+    html = out.read_text(encoding="utf-8")
+    payload = json.loads(html.split('id="data" type="application/json">')[1].split("</script>")[0])
+    assert payload["title"] == "Confronto" and payload["views"][0]["note"] == ""
+    assert payload["views"][0]["photo"]["data"].startswith("data:image/jpeg;base64,")
+    assert "Private Name" not in html and "SECRET_POST_EOI_TAIL" not in html
+    # Must stay compact (< 2x source size) instead of 5x+ PNG bloat
+    assert rep["bytes"] < 2.0 * (jpg.stat().st_size + ref.stat().st_size)
+
+    # Malformed focal length (10/0) with --embed-originals must yield None, never "nan"
+    out_orig = tmp_path / "orig.html"
+    rep_orig = build_report(spec, out_orig, embed_originals=True)
+    assert rep_orig["views"][0]["photo"]["focal_mm"] is None
+
+    # --auto-orient works on rotated EXIF without manual marks/frame and supports --lang en + --max-dim
+    rot = tmp_path / "rot6.jpg"
+    ex6 = Image.Exif()
+    ex6[274] = 6
+    Image.new("RGB", (400, 200), "green").save(rot, format="JPEG", exif=ex6)
+    spec_rot = tmp_path / "rot.json"
+    spec_rot.write_text(json.dumps({"views": [{"label": "P", "photo": {"file": "rot6.jpg"}, "reference": {"file": "ref.png"}}]}))
+    out_en = tmp_path / "en.html"
+    rep_en = build_report(spec_rot, out_en, auto_orient=True, max_dim=300, lang="en")
+    assert rep_en["lang"] == "en"
+    assert rep_en["views"][0]["photo"]["auto_oriented"] is True
+    assert rep_en["views"][0]["photo"]["width"] == 150 and rep_en["views"][0]["photo"]["height"] == 300
+    assert rep_en["views"][0]["reference"]["height"] == 300
+
+    # --auto-orient must still refuse if manual marks are present on an unoriented image
+    spec_rot_marks = tmp_path / "rot_marks.json"
+    spec_rot_marks.write_text(json.dumps({
+        "views": [{"label": "P", "photo": {"file": "rot6.jpg"}, "reference": {"file": "ref.png"}, "marks": [["A", 10, 10, 10, 10]]}]
+    }))
+    with pytest.raises(ValueError, match="manual frame or marks"):
+        build_report(spec_rot_marks, tmp_path / "fail.html", auto_orient=True)
+
