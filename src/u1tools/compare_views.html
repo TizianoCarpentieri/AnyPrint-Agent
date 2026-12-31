@@ -60,7 +60,7 @@ footer{padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
 <body>
 <main>
 <header>
- <div><div class="eyebrow">Confronto locale · immagini private</div><h1 id="title"></h1></div>
+ <div><div class="eyebrow" id="eyebrow">Confronto locale · immagini private</div><h1 id="title"></h1></div>
  <div><div class="tabs"><button id="source" aria-pressed="true">Foto e riferimento</button><button id="model" disabled>Riferimento e STL</button><button id="original" disabled>Foto e STL</button><button class="file" id="open">Apri STL</button>
  <input id="file" hidden type="file" accept=".stl"></div><div id="status" role="status">STL binario · Il file rimane sul dispositivo</div></div>
 </header>
@@ -78,44 +78,112 @@ footer{padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
   <div><div class="eyebrow" id="counter"></div><h2 id="label"></h2><p id="note"></p>
    <p class="sub" id="meta"></p></div>
   <section id="markers" hidden>
-   <label for="marker"><strong>Punti segnati a mano</strong></label>
+   <label for="marker"><strong id="markersTitle">Punti segnati a mano</strong></label>
    <select id="marker"></select>
-   <div id="delta" hidden><span class="gold">○ Foto</span> · <span class="blue">□ Riferimento</span>
-    <div id="distance"></div><div class="sub">Scarto 2D nella foto, prospettiva inclusa.</div>
+   <div id="delta" hidden><span class="gold" id="legendPhoto">○ Foto</span> · <span class="blue" id="legendRef">□ Riferimento</span>
+    <div id="distance"></div><div class="sub" id="deltaSub">Scarto 2D nella foto, prospettiva inclusa.</div>
    </div>
   </section>
   <section>
-   <div class="line"><strong>Confronto</strong><button id="reset">Ripristina vista</button></div>
-   <label class="control" id="fadeBox" hidden>Opacità <output id="fadeOut"></output><input id="fade" type="range" min="0" max="100" value="50"></label>
-   <label class="control">Zoom di entrambe le immagini <output id="zoomOut"></output><input id="zoom" type="range" min="100" max="350" value="100"></label>
-   <p class="sub">Doppio clic su un dettaglio per ingrandirlo su entrambi i lati. Ripeti per tornare alla vista intera. Trascina per spostare il confronto, con Maiusc per spostare entrambi.</p>
+   <div class="line"><strong id="compareTitle">Confronto</strong><button id="reset">Ripristina vista</button></div>
+   <label class="control" id="fadeBox" hidden><span id="fadeLabel">Opacità</span> <output id="fadeOut"></output><input id="fade" type="range" min="0" max="100" value="50"></label>
+   <label class="control"><span id="zoomLabel">Zoom di entrambe le immagini</span> <output id="zoomOut"></output><input id="zoom" type="range" min="100" max="350" value="100"></label>
+   <p class="sub" id="dragHint">Doppio clic su un dettaglio per ingrandirlo su entrambi i lati. Ripeti per tornare alla vista intera. Trascina per spostare il confronto, con Maiusc per spostare entrambi.</p>
   </section>
   <section><strong id="adjust"></strong>
-   <label class="control">Scala <output id="scaleOut"></output><input id="scale" type="range" min="45" max="180" step=".5"></label>
-   <label class="control">Rotazione sul piano <output id="rollOut"></output><input id="roll" type="range" min="-45" max="45" step=".5"></label>
+   <label class="control"><span id="scaleLabel">Scala</span> <output id="scaleOut"></output><input id="scale" type="range" min="25" max="250" step=".5"></label>
+   <label class="control"><span id="rollLabel">Rotazione sul piano</span> <output id="rollOut"></output><input id="roll" type="range" min="-45" max="45" step=".5"></label>
    <div id="camera" hidden>
-    <label class="control">Angolo orizzontale <output id="yawOut"></output><input id="yaw" type="range" min="-180" max="180" step=".5"></label>
-    <label class="control">Altezza della camera <output id="pitchOut"></output><input id="pitch" type="range" min="-90" max="90" step=".5"></label>
-    <label class="control">Campo visivo verticale <output id="fovOut"></output><input id="fov" type="range" min="0" max="65" step="1"></label>
-    <p class="sub">Angoli iniziali indicativi. A 0° di campo visivo la proiezione è ortografica. Usa uno STL con asse Z verticale.</p>
+    <label class="control"><span id="yawLabel">Angolo orizzontale</span> <output id="yawOut"></output><input id="yaw" type="range" min="-180" max="180" step=".5"></label>
+    <label class="control"><span id="pitchLabel">Altezza della camera</span> <output id="pitchOut"></output><input id="pitch" type="range" min="-90" max="90" step=".5"></label>
+    <label class="control"><span id="fovLabel">Campo visivo verticale</span> <output id="fovOut"></output><input id="fov" type="range" min="0" max="65" step="1"></label>
+    <p class="sub" id="cameraHint">Angoli iniziali indicativi. A 0° di campo visivo la proiezione è ortografica. Usa uno STL con asse Z verticale.</p>
    </div>
   </section>
  </aside>
 </div>
-<footer>Le immagini sono centrate a mano e mostrate alla stessa altezza apparente. La sovrapposizione aiuta a vedere le differenze di forma. Non misura distanze in millimetri e non certifica l’identità 3D. Questo file contiene le immagini. Conservalo in privato.</footer>
+<footer id="footer">Le immagini sono centrate a mano e mostrate alla stessa altezza apparente. La sovrapposizione aiuta a vedere le differenze di forma. Non misura distanze in millimetri e non certifica l’identità 3D. Questo file contiene le immagini. Conservalo in privato.</footer>
 </main>
 <script id="data" type="application/json"><!--DATA--></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const {title,views}=JSON.parse($('data').textContent);
+const payload=JSON.parse($('data').textContent);
+const {title,views}=payload;
+const lang=payload.lang==='en'?'en':'it';
+const T={
+ it:{
+  locale:'it-IT',eyebrow:'Confronto locale · immagini private',source:'Foto e riferimento',
+  model:'Riferimento e STL',original:'Foto e STL',open:'Apri STL',
+  statusIdle:'STL binario · Il file rimane sul dispositivo',side:'Affianca',overlay:'Sovrapponi',
+  targetPhoto:'Foto originale',targetRef:'Riferimento 2D',kindModel:'Modello 3D',kindRef:'Riferimento 2D',
+  adjustModel:'Inquadratura del modello',adjustRef:'Posizione del riferimento 2D',
+  view:'Vista',meshNote:'Allinea prima il modello intero, poi ingrandisci i dettagli senza cambiare la posa. ',
+  focal:'Focale EXIF ',noFocal:'Focale non indicata',hideMarks:'Nascondi i punti',
+  markersTitle:'Punti segnati a mano',legendPhoto:'○ Foto',legendRef:'□ Riferimento',
+  deltaSub:'Scarto 2D nella foto, prospettiva inclusa.',compareTitle:'Confronto',reset:'Ripristina vista',
+  fade:'Opacità',zoom:'Zoom di entrambe le immagini',
+  dragHint:'Doppio clic su un dettaglio per ingrandirlo su entrambi i lati. Ripeti per tornare alla vista intera. Trascina per spostare il confronto, con Maiusc per spostare entrambi.',
+  scale:'Scala',roll:'Rotazione sul piano',yaw:'Angolo orizzontale',pitch:'Altezza della camera',
+  fov:'Campo visivo verticale',
+  cameraHint:'Angoli iniziali indicativi. A 0° di campo visivo la proiezione è ortografica. Usa uno STL con asse Z verticale.',
+  footer:'Le immagini sono centrate a mano e mostrate alla stessa altezza apparente. La sovrapposizione aiuta a vedere le differenze di forma. Non misura distanze in millimetri e non certifica l’identità 3D. Questo file contiene le immagini. Conservalo in privato.',
+  distPrefix:'Riferimento rispetto alla foto · ',left:'a sinistra',right:'a destra',up:'in alto',down:'in basso',
+  errSmall:'File troppo piccolo per uno STL binario.',errBinary:'Serve uno STL binario completo. Controlla il formato del file.',
+  errWebGL:'WebGL 2 non disponibile in questo browser. Il confronto 2D resta attivo.',
+  errGpu:'Memoria grafica insufficiente o WebGL interrotto.',errNan:'Coordinate non valide nel modello.',
+  errEmpty:'Lo STL non ha dimensioni valide.',reading:'Lettura STL · ',triangles:' triangoli',
+  ctxLost:'Contesto WebGL perso dal browser. Ricarica lo STL.'
+ },
+ en:{
+  locale:'en-US',eyebrow:'Local offline comparison · private images',source:'Photo & reference',
+  model:'Reference & STL',original:'Photo & STL',open:'Open STL',
+  statusIdle:'Binary STL · File stays on this device',side:'Side by side',overlay:'Overlay',
+  targetPhoto:'Original photo',targetRef:'2D reference',kindModel:'3D model',kindRef:'2D reference',
+  adjustModel:'Model camera framing',adjustRef:'2D reference alignment',
+  view:'View',meshNote:'Align the whole model first, then zoom into details without changing the pose. ',
+  focal:'EXIF focal ',noFocal:'Focal length not set',hideMarks:'Hide markers',
+  markersTitle:'Manual markers',legendPhoto:'○ Photo',legendRef:'□ Reference',
+  deltaSub:'2D offset in photo pixels, perspective included.',compareTitle:'Comparison',reset:'Reset view',
+  fade:'Opacity',zoom:'Zoom both images',
+  dragHint:'Double-click a detail to zoom both sides. Double-click again to reset. Drag to move the candidate, Shift+drag to pan both.',
+  scale:'Scale',roll:'In-plane roll',yaw:'Horizontal yaw',pitch:'Camera pitch',
+  fov:'Vertical field of view',
+  cameraHint:'Indicative starting angles. 0° field of view is orthographic. Use a Z-up binary STL.',
+  footer:'Images are manually framed to matching apparent height. Overlays show shape differences only; they do not measure millimeters or certify 3D identity. Keep this file private.',
+  distPrefix:'Reference vs photo · ',left:'left',right:'right',up:'up',down:'down',
+  errSmall:'File is too small for a binary STL.',errBinary:'Requires a complete binary STL file.',
+  errWebGL:'WebGL 2 is unavailable in this browser. 2D comparison remains active.',
+  errGpu:'Insufficient GPU memory or WebGL error.',errNan:'Invalid non-finite coordinates in STL.',
+  errEmpty:'STL has zero bounding extent.',reading:'Reading STL · ',triangles:' triangles',
+  ctxLost:'WebGL context was lost by the browser. Reopen the STL.'
+ }
+}[lang];
+document.documentElement.lang=lang;
 $('title').textContent=document.title=title;
+$('eyebrow').textContent=T.eyebrow;$('source').textContent=T.source;$('model').textContent=T.model;
+$('original').textContent=T.original;$('open').textContent=T.open;$('status').textContent=T.statusIdle;
+$('side').textContent=T.side;$('overlay').textContent=T.overlay;$('markersTitle').textContent=T.markersTitle;
+$('legendPhoto').textContent=T.legendPhoto;$('legendRef').textContent=T.legendRef;$('deltaSub').textContent=T.deltaSub;
+$('compareTitle').textContent=T.compareTitle;$('reset').textContent=T.reset;$('fadeLabel').textContent=T.fade;
+$('zoomLabel').textContent=T.zoom;$('dragHint').textContent=T.dragHint;$('scaleLabel').textContent=T.scale;
+$('rollLabel').textContent=T.roll;$('yawLabel').textContent=T.yaw;$('pitchLabel').textContent=T.pitch;
+$('fovLabel').textContent=T.fov;$('cameraHint').textContent=T.cameraHint;$('footer').textContent=T.footer;
+
 const fields=['scale','roll','yaw','pitch','fov'];
 const defaults=(v,m)=>({x:0,y:0,scale:100,roll:0,yaw:m==='mesh'?v.reference_yaw:v.yaw,
  pitch:m==='mesh'?0:6,fov:m==='mesh'?0:24,zoom:100,panX:0,panY:0});
 const frames=views.map(v=>({image:defaults(v,'image'),mesh:defaults(v,'mesh'),original:defaults(v,'original')}));
-let current=0,mode='image',overlay=false,modelName='',renderer=null,drag=null;
+let current=0,mode='image',overlay=false,modelName='',renderer=null,drag=null,lastError='';
 const pose=()=>frames[current][mode];
+const syncDebug=()=>{
+ window.__compareDebug={
+  lang,current,mode,overlay,views:views.length,modelName,lastError,
+  rendererReady:Boolean(renderer),count:renderer?renderer.count:0,
+  fitSpan:renderer?renderer.fitSpan:0,rNorm:renderer?renderer.rNorm:0,
+  pose:pose()
+ };
+};
 function position(img,src){
  const [x,t,b]=src.frame, factor=90/(b-t);
  img.src=src.data;
@@ -139,7 +207,7 @@ function markPosition(){
  show($('pointA'),ax,ay);show($('pointB'),x,y);
  const px=(v.photo.frame[2]-v.photo.frame[1])/90;
  const dx=Math.round((x-ax)*px),dy=Math.round((y-ay)*px);
- $('distance').textContent='Riferimento rispetto alla foto · '+Math.abs(dx)+' px '+(dx<0?'a sinistra':'a destra')+', '+Math.abs(dy)+' px '+(dy<0?'in alto':'in basso');
+ $('distance').textContent=T.distPrefix+Math.abs(dx)+' px '+(dx<0?T.left:T.right)+', '+Math.abs(dy)+' px '+(dy<0?T.up:T.down);
 }
 function place(){
  const p=pose();
@@ -153,22 +221,23 @@ function place(){
  $('fadeOut').value=$('fade').value+'%';
  $('zoomOut').value=p.zoom+'%';
  for(const key of fields)$(key+'Out').value=p[key]+(key==='scale'?'%':'°');
+ syncDebug();
 }
 function update(){
  const v=views[current], mesh=mode!=='image', gray=mode==='mesh';
  const target=gray?v.reference:v.photo;
- $('counter').textContent='Vista '+(current+1)+' / '+views.length;
+ $('counter').textContent=T.view+' '+(current+1)+' / '+views.length;
  $('label').textContent=v.label;
- $('note').textContent=mesh?'Allinea prima il modello intero, poi ingrandisci i dettagli senza cambiare la posa. '+v.note:v.note;
- $('target').textContent=$('photo').alt=gray?'Riferimento 2D':'Foto originale';
- $('meta').textContent=target.width+' × '+target.height+' px · '+(target.focal_mm?'Focale EXIF '+target.focal_mm+' mm':'Focale non indicata');
+ $('note').textContent=mesh?T.meshNote+v.note:v.note;
+ $('target').textContent=$('photo').alt=gray?T.targetRef:T.targetPhoto;
+ $('meta').textContent=target.width+' × '+target.height+' px · '+(target.focal_mm?T.focal+target.focal_mm+' mm':T.noFocal);
  $('markers').hidden=mesh||!v.marks.length;
- $('marker').replaceChildren(new Option('Nascondi i punti',-1),...v.marks.map((m,i)=>new Option(m[0],i)));
+ $('marker').replaceChildren(new Option(T.hideMarks,-1),...v.marks.map((m,i)=>new Option(m[0],i)));
  $('marker').value=frames[current].mark??(v.marks.length?'0':'-1');
  $('aname').textContent=target.name;
  $('bname').textContent=mesh?modelName:v.reference.name;
- $('kind').textContent=mesh?'Modello 3D':'Riferimento 2D';
- $('adjust').textContent=mesh?'Inquadratura del modello':'Posizione del riferimento 2D';
+ $('kind').textContent=mesh?T.kindModel:T.kindRef;
+ $('adjust').textContent=mesh?T.adjustModel:T.adjustRef;
  position($('photo'),target);position($('ref'),v.reference);
  $('canvas').hidden=$('camera').hidden=!mesh;
  $('reference').hidden=mesh;
@@ -178,7 +247,7 @@ function update(){
  views.forEach((v,i)=>pressed('view'+i,i===current));
  $('zoom').value=pose().zoom;
  for(const k of fields)$(k).value=pose()[k];
- place();if(mesh)renderer.draw(pose());
+ place();if(mesh&&renderer)renderer.draw(pose());
 }
 views.forEach((v,i)=>{
  const b=document.createElement('button');b.textContent=v.label;b.id='view'+i;
@@ -202,7 +271,7 @@ $('reset').onclick=()=>{
 let queued=false;
 for(const k of fields)$(k).oninput=()=>{
  pose()[k]=+$(k).value;place();
- if(mode!=='image'&&!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(mode!=='image')renderer.draw(pose())})}
+ if(mode!=='image'&&renderer&&!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(mode!=='image'&&renderer)renderer.draw(pose())})}
 };
 for(const el of document.querySelectorAll('.window')){
  el.ondblclick=e=>{
@@ -227,16 +296,21 @@ for(const el of document.querySelectorAll('.window')){
  };
  el.onlostpointercapture=()=>{drag=null};
 }
+$('canvas').addEventListener('webglcontextlost',e=>{
+ e.preventDefault();renderer=null;lastError=T.ctxLost;
+ $('model').disabled=$('original').disabled=true;
+ $('status').textContent=T.ctxLost;if(mode!=='image'){mode='image';update()}else syncDebug();
+});
 update();
 
 // Process binary STL in batches to avoid a second full CPU copy of a dense scan.
 async function loadSTL(file){
- if(file.size<134)throw Error('File troppo piccolo per uno STL binario.');
+ if(file.size<134)throw Error(T.errSmall);
  const header=new DataView(await file.slice(0,84).arrayBuffer());
  const count=header.getUint32(80,true);
- if(!count||84+count*50!==file.size)throw Error('Serve uno STL binario completo. Controlla il formato del file.');
+ if(!count||84+count*50!==file.size)throw Error(T.errBinary);
  const gl=$('canvas').getContext('webgl2',{alpha:true,antialias:true});
- if(!gl)throw Error('WebGL 2 non disponibile in questo browser. Il confronto 2D resta attivo.');
+ if(!gl)throw Error(T.errWebGL);
  const program=gl.createProgram();
  function shader(type,src){
   const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
@@ -248,7 +322,7 @@ async function loadSTL(file){
   shader(gl.VERTEX_SHADER,`#version 300 es
    layout(location=0) in vec3 vertex;
    uniform vec3 center,angle;
-   uniform float span,scale,perspective;
+   uniform float span,scale,invDist,zNear,zFar,camDist;
    out vec3 pos;
    void main(){
     vec3 v=(vertex-center)/span;
@@ -256,16 +330,20 @@ async function loadSTL(file){
     float side=c.x*v.x+s.x*v.y, depth=s.x*v.x-c.x*v.y;
     float up=c.y*v.z-s.y*depth;
     pos=vec3(c.z*side+s.z*up,c.z*up-s.z*side,c.y*depth+s.y*v.z);
-    float w=1.0-perspective*pos.z;
-    // Keep depths distinct even in orthographic mode, where w is constant.
-    gl_Position=vec4(pos.xy*vec2(1.25,1.0)*1.8*scale,-0.1*pos.z,w);
+    // Safe pinhole / orthographic camera: camDist >= rNorm + 0.35 guarantees w > 0 for all shapes & FOVs.
+    float w=max(0.05,1.0-invDist*pos.z);
+    float zCam=camDist-pos.z;
+    float zNdc=2.0*(zCam-zNear)/max(1e-4,zFar-zNear)-1.0;
+    gl_Position=vec4(pos.xy*vec2(1.25,1.0)*1.8*scale,zNdc*w,w);
    }`);
   shader(gl.FRAGMENT_SHADER,`#version 300 es
    precision highp float;
    in vec3 pos;
    out vec4 color;
    void main(){
-    vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+    vec3 crossN=cross(dFdx(pos),dFdy(pos));
+    float lenN=length(crossN);
+    vec3 n=lenN>1e-8?crossN/lenN:vec3(0.0,0.0,1.0);
     if(n.z<0.0)n=-n;
     float light=0.28+0.57*max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.6))))+0.14*n.z;
     color=vec4(vec3(0.96,0.93,0.88)*light,1.0);
@@ -274,7 +352,7 @@ async function loadSTL(file){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.bufferData(gl.ARRAY_BUFFER,count*36,gl.STATIC_DRAW);
-  const check=()=>{if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Memoria grafica insufficiente o WebGL interrotto.')};
+  const check=()=>{if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error(T.errGpu)};
   check();
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<count;i+=65536){
@@ -283,25 +361,36 @@ async function loadSTL(file){
    const vertices=new Float32Array(9*n);
    for(let j=0;j<n;j++)for(let k=0;k<9;k++){
     const a=k%3,x=raw.getFloat32(j*50+12+4*k,true);
-    if(!Number.isFinite(x))throw Error('Coordinate non valide nel modello.');
+    if(!Number.isFinite(x))throw Error(T.errNan);
     lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x);vertices[j*9+k]=x;
    }
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
    gl.bufferSubData(gl.ARRAY_BUFFER,i*36,vertices);check();
-   $('status').textContent='Lettura STL · '+Math.round(100*(i+n)/count)+'%';
+   $('status').textContent=T.reading+Math.round(100*(i+n)/count)+'%';
   }
-  const span=hi[2]-lo[2];
-  if(span<=0)throw Error('Lo STL non ha estensione verticale lungo Z.');
+  const ext=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]];
+  const horizSpan=Math.hypot(ext[0],ext[1]);
+  const fitSpan=Math.max(ext[2],horizSpan/0.8);
+  if(!(fitSpan>0))throw Error(T.errEmpty);
+  const radius=0.5*Math.hypot(ext[0],ext[1],ext[2]);
+  const rNorm=radius/fitSpan;
   const center=lo.map((x,i)=>(hi[i]+x)/2);
   const loc=k=>gl.getUniformLocation(program,k);
-  return {count,dispose(){gl.deleteBuffer(buffer);gl.deleteProgram(program)},draw(p){
+  return {count,fitSpan,rNorm,dispose(){gl.deleteBuffer(buffer);gl.deleteProgram(program)},draw(p){
+   gl.viewport(0,0,$('canvas').width,$('canvas').height);
    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
    gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   gl.uniform3fv(loc('center'),center);gl.uniform1f(loc('span'),span);
+   gl.uniform3fv(loc('center'),center);gl.uniform1f(loc('span'),fitSpan);
    gl.uniform3fv(loc('angle'),[p.yaw,p.pitch,p.roll].map(a=>a*Math.PI/180));
    gl.uniform1f(loc('scale'),p.scale/100);
-   gl.uniform1f(loc('perspective'),1.8*Math.tan(p.fov*Math.PI/360));
+   const tanHalf=Math.tan(p.fov*Math.PI/360);
+   const camDist=tanHalf>1e-4?Math.max((1.0/1.8)/tanHalf,rNorm+0.35):0.0;
+   const invDist=camDist>0?1.0/camDist:0.0;
+   const zNear=camDist>0?Math.max(0.05,camDist-rNorm-0.1):-rNorm-0.1;
+   const zFar=camDist>0?camDist+rNorm+0.1:rNorm+0.1;
+   gl.uniform1f(loc('invDist'),invDist);gl.uniform1f(loc('camDist'),camDist);
+   gl.uniform1f(loc('zNear'),zNear);gl.uniform1f(loc('zFar'),zFar);
    gl.drawArrays(gl.TRIANGLES,0,count*3);
   }};
  }catch(error){gl.deleteBuffer(buffer);gl.deleteProgram(program);throw error}
@@ -309,14 +398,14 @@ async function loadSTL(file){
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const file=$('file').files[0];if(!file)return;
- $('open').disabled=true;
+ $('open').disabled=true;lastError='';
  try{
   const loaded=await loadSTL(file);
   if(renderer)renderer.dispose();renderer=loaded;modelName=file.name;
   $('model').disabled=$('original').disabled=false;
-  $('status').textContent=modelName+' · '+renderer.count.toLocaleString('it-IT')+' triangoli';
+  $('status').textContent=modelName+' · '+renderer.count.toLocaleString(T.locale)+T.triangles;
   mode='mesh';update();
- }catch(e){$('status').textContent=e.message}
+ }catch(e){lastError=e.message;$('status').textContent=e.message;syncDebug()}
  finally{$('open').disabled=false;$('file').value=''}
 };
 </script>

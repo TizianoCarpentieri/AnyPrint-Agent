@@ -260,14 +260,20 @@ def _collect_missing_actions(
             ))
 
     if not profile.get("configured", False):
+        needs_printer_for_slice = bool(need_slice and not tiers.get("slicing", False))
         actions.append(_action(
             "printer_profile",
             "Configure active printer profile (.u1/profile.json)",
-            "Ask which printer(s) the user owns and confirm the target before design.",
+            (
+                "Select and configure the target printer first (u1 discover -> u1 init --preset ID --key KEY) "
+                "before estimating slices or installing a slicer."
+                if needs_printer_for_slice
+                else "Ask which printer(s) the user owns and confirm the target before design."
+            ),
             "python scripts/u1 discover",
             "0 MB (read-only local check)",
             requires_confirmation=False,
-            blocking=False,
+            blocking=needs_printer_for_slice,
         ))
 
     return actions
@@ -294,11 +300,11 @@ def route(
         elif cloud:
             pack, tier = "ai3d-cloud", "ai3d_cloud"
         elif engine == "pixal3d":
-            pack, tier = "ai3d-local", "ai3d_local_pixal3d"
+            pack, tier = None, "ai3d_local_pixal3d"
         elif engine == "pixal3d-mv":
-            pack, tier = "ai3d-local", "ai3d_local_pixal3d_mv"
+            pack, tier = None, "ai3d_local_pixal3d_mv"
         elif engine == "direct3d":
-            pack, tier = "ai3d-local", "ai3d_local_direct3d"
+            pack, tier = None, "ai3d_local_direct3d"
         else:
             pack, tier = "ai3d-local", ("ai3d_local_multiview" if views > 1 else "ai3d_local")
         if rodin:
