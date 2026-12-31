@@ -3,14 +3,17 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
+import shutil
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from u1tools.iojson import emit
 from u1tools.paths import detect_slicers, detect_slicers_for_profile, load_dotenv, repo_root, upsert_env
-from u1tools.profile import PrinterProfile, load_profile, save_profile
+from u1tools.profile import PrinterProfile, load_profile, profile_path, save_profile
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -20,6 +23,14 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
             out[k] = _deep_merge(out[k], v)
         else:
             out[k] = copy.deepcopy(v)
+    return out
+
+
+def _dedupe_floats(vals: list[float], tol: float = 0.015) -> list[float]:
+    out: list[float] = []
+    for v in vals:
+        if not any(abs(v - x) <= tol for x in out):
+            out.append(v)
     return out
 
 
@@ -36,7 +47,15 @@ def _extract_json_nozzles(data: dict[str, Any]) -> list[float]:
                 out.append(val)
         except ValueError:
             continue
-    return out
+    return _dedupe_floats(out)
+
+
+def _extract_compatible_printers(data: dict[str, Any]) -> list[str]:
+    raw = data.get("compatible_printers")
+    if raw is None:
+        return []
+    items = raw if isinstance(raw, list) else [raw]
+    return [str(item).strip() for item in items if str(item).strip()]
 
 
 _MACHINE_NOZZLE_RE = re.compile(
@@ -47,29 +66,334 @@ _EXPLICIT_NOZZLE_RE = re.compile(
     r"(?<![0-9.])(0\.[1-9][0-9]?|1\.[0-2])(?:\s*mm)?\s*nozzle\b",
     re.IGNORECASE,
 )
+_COND_NOZZLE_EQ_RE = re.compile(
+    r"nozzle_diameter(?:\[\d+\])?\s*(?<![!=<>])==(?!=)\s*[\"']?(0\.[1-9][0-9]?|1\.[0-2])[\"']?",
+    re.IGNORECASE,
+)
+_COND_MODEL_EQ_RE = re.compile(
+    r"printer_model\s*(?<![!=<>])==(?!=)\s*[\"']([^\"']+)[\"']",
+    re.IGNORECASE,
+)
+_KNOWN_OTHER_PRINTER_PATTERNS = (
+    "bambu lab",
+    "bbl ",
+    "x1 carbon",
+    "x1c",
+    "p1s",
+    "p1p",
+    "a1 mini",
+    "prusa mk",
+    "prusa xl",
+    "prusa mini",
+    "prusa core",
+    "ender-3",
+    "ender 3",
+    "creality k1",
+    "voron 2.4",
+    "voron 0",
+    "snapmaker u1",
+    "snapmaker j1",
+    "snapmaker artisan",
+    "qidi ",
+    "anycubic ",
+    "elegoo ",
+)
 
 
 def _extract_name_nozzles(name: str, ptype: str) -> list[float]:
-    pattern = _MACHINE_NOZZLE_RE if ptype == "machine" else _EXPLICIT_NOZZLE_RE
+    if ptype == "machine":
+        matches = _MACHINE_NOZZLE_RE.findall(name)
+    else:
+        matches = list(_EXPLICIT_NOZZLE_RE.findall(name))
+        if "@" in name:
+            # In Orca/Bambu process & filament names, numbers after '@' identify the printer/nozzle, not layer height.
+            after_at = name.split("@", 1)[1]
+            matches.extend(_MACHINE_NOZZLE_RE.findall(after_at))
     vals: list[float] = []
-    for m in pattern.finditer(name):
+    for raw in matches:
         try:
-            vals.append(float(m.group(1)))
+            vals.append(float(raw))
         except ValueError:
             continue
-    return vals
+    return _dedupe_floats(vals)
+
+
+def _extract_condition_nozzles(cond: str) -> list[float]:
+    if not cond:
+        return []
+    vals: list[float] = []
+    for raw in _COND_NOZZLE_EQ_RE.findall(cond):
+        try:
+            vals.append(float(raw))
+        except ValueError:
+            continue
+    return _dedupe_floats(vals)
+
+
+def _extract_condition_models(cond: str) -> list[str]:
+    if not cond:
+        return []
+    return [m.strip() for m in _COND_MODEL_EQ_RE.findall(cond) if m.strip()]
+
+
+def _clean_machine_identity(raw: str) -> str:
+    cleaned = re.sub(r"\s*\([^)]*(?:template|klipper|slicer-first)[^)]*\)\s*", " ", raw or "", flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _machine_aliases(profile: PrinterProfile, machine_identity: str) -> list[str]:
+    aliases: list[str] = []
+    ident = _clean_machine_identity(machine_identity).lower()
+    if ident:
+        aliases.append(ident)
+    cleaned_name = _clean_machine_identity(profile.name).lower()
+    if cleaned_name and cleaned_name not in aliases:
+        aliases.append(cleaned_name)
+    if ident:
+        parts = [p for p in re.split(r"[\s/_-]+", ident) if p]
+        if len(parts) >= 2:
+            tail = parts[-1]
+            # Model code alias like "u1" for "Snapmaker U1" or "mk4" for "Prusa MK4" (must contain a digit).
+            if len(tail) >= 2 and any(ch.isdigit() for ch in tail) and tail not in aliases:
+                aliases.append(tail)
+    return aliases
+
+
+def _text_matches_alias(text: str, aliases: list[str]) -> bool:
+    low = (text or "").strip().lower()
+    if not low or not aliases:
+        return False
+    for alias in aliases:
+        if not alias:
+            continue
+        if " " in alias:
+            if alias in low:
+                return True
+        else:
+            if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", low):
+                return True
+    return False
+
+
+def _nozzle_match_detail(
+    *,
+    name: str,
+    ptype: str,
+    json_nozzles: list[float],
+    target_nozzle: float,
+    compatible_printers: list[str] | None = None,
+    compatible_condition: str = "",
+) -> tuple[bool, bool, str | None]:
+    """Return (matched_target, conflicted, reason) using effective JSON nozzle, name, and compatibility rules."""
+    tol = 0.015
+    json_vals = _dedupe_floats(list(json_nozzles or []))
+    name_vals = _extract_name_nozzles(name, ptype)
+
+    # 1. Internal contradiction: profile name states one nozzle while effective JSON nozzle_diameter states another.
+    if json_vals and name_vals:
+        name_matches_json = all(any(abs(nv - jv) <= tol for jv in json_vals) for nv in name_vals)
+        json_matches_name = all(any(abs(jv - nv) <= tol for nv in name_vals) for jv in json_vals)
+        if not (name_matches_json and json_matches_name):
+            return (
+                False,
+                True,
+                f"nozzle mismatch between profile name ({name_vals}) and effective JSON nozzle_diameter ({json_vals})",
+            )
+
+    # 2. Effective JSON nozzle_diameter vs target_nozzle (mandatory physical check).
+    if json_vals:
+        if not all(abs(jv - target_nozzle) <= tol for jv in json_vals):
+            return (
+                False,
+                True,
+                f"effective JSON nozzle_diameter {json_vals} does not match printer nozzle {target_nozzle:g} mm",
+            )
+
+    # 3. Profile name nozzle vs target_nozzle (mandatory physical check).
+    if name_vals:
+        if not all(abs(nv - target_nozzle) <= tol for nv in name_vals):
+            return (
+                False,
+                True,
+                f"profile name nozzle {name_vals} does not match printer nozzle {target_nozzle:g} mm",
+            )
+
+    # 4. Compatible printers list / condition nozzle checks (for process & filament).
+    compat_hit = False
+    compat_list = [c for c in (compatible_printers or []) if c]
+    if compat_list:
+        compat_nozzles_per_item = [_extract_name_nozzles(c, "machine") for c in compat_list]
+        non_empty = [vals for vals in compat_nozzles_per_item if vals]
+        if non_empty and len(non_empty) == len(compat_list):
+            if any(all(abs(v - target_nozzle) <= tol for v in vals) for vals in non_empty):
+                compat_hit = True
+            else:
+                return (
+                    False,
+                    True,
+                    f"compatible_printers only allow nozzles {non_empty}, not {target_nozzle:g} mm",
+                )
+
+    cond_nozzles = _extract_condition_nozzles(compatible_condition)
+    if cond_nozzles:
+        if any(abs(v - target_nozzle) <= tol for v in cond_nozzles):
+            compat_hit = True
+        else:
+            return (
+                False,
+                True,
+                f"compatible_printers_condition restricts nozzle to {cond_nozzles}, not {target_nozzle:g} mm",
+            )
+
+    matched = bool(json_vals or name_vals or compat_hit)
+    return matched, False, None
 
 
 def _nozzle_status(entry: dict[str, Any], target_nozzle: float) -> tuple[bool, bool]:
-    """Return (matched_target, conflicted_with_target) using JSON nozzle_diameter and name."""
-    stated = list(entry.get("nozzle_diameters") or []) + _extract_name_nozzles(
-        str(entry.get("name") or ""), str(entry.get("type") or "")
+    """Return (matched_target, conflicted_with_target) using effective JSON nozzle_diameter and name."""
+    json_nozzles = entry.get("effective_nozzle_diameters")
+    if json_nozzles is None:
+        json_nozzles = entry.get("nozzle_diameters") or []
+    matched, conflicted, _ = _nozzle_match_detail(
+        name=str(entry.get("name") or ""),
+        ptype=str(entry.get("type") or ""),
+        json_nozzles=list(json_nozzles),
+        target_nozzle=target_nozzle,
+        compatible_printers=list(entry.get("effective_compatible_printers") or entry.get("compatible_printers") or []),
+        compatible_condition=str(
+            entry.get("effective_compatible_condition")
+            or entry.get("compatible_printers_condition")
+            or ""
+        ),
     )
-    if not stated:
-        return False, False
-    if any(abs(v - target_nozzle) <= 0.015 for v in stated):
-        return True, False
-    return False, True
+    return matched, conflicted
+
+
+def _machine_compatibility_detail(
+    entry: dict[str, Any],
+    ptype: str,
+    *,
+    machine_identity: str,
+    aliases: list[str],
+    selected_machine_name: str | None = None,
+    target_nozzle: float | None = None,
+) -> tuple[bool, bool, str | None]:
+    """Return (matched_machine, conflicted_machine, reason) enforcing physical printer identity."""
+    ident = _clean_machine_identity(machine_identity)
+    if not ident:
+        return False, False, None
+
+    eff_aliases = list(aliases or [ident.lower()])
+    if selected_machine_name:
+        sel_low = selected_machine_name.strip().lower()
+        if sel_low and sel_low not in eff_aliases:
+            eff_aliases.append(sel_low)
+
+    name = str(entry.get("name") or "")
+    name_low = name.lower()
+    printer_model = str(entry.get("effective_printer_model") or entry.get("printer_model") or "").strip()
+    compat_printers = list(entry.get("effective_compatible_printers") or entry.get("compatible_printers") or [])
+    compat_cond = str(
+        entry.get("effective_compatible_condition")
+        or entry.get("compatible_printers_condition")
+        or ""
+    ).strip()
+
+    # 1. Effective printer_model check (if declared directly or via inheritance).
+    if printer_model:
+        pm_matches = _text_matches_alias(printer_model, eff_aliases) or _text_matches_alias(ident, [printer_model.lower()])
+        if not pm_matches:
+            return (
+                False,
+                True,
+                f"effective printer_model '{printer_model}' does not match active printer '{ident}'",
+            )
+
+    # 2. Effective compatible_printers list check (machine + nozzle coupled on the same entry).
+    compat_matches = False
+    if compat_printers:
+        matched_printer_entries = [cp for cp in compat_printers if _text_matches_alias(cp, eff_aliases)]
+        if not matched_printer_entries:
+            return (
+                False,
+                True,
+                f"compatible_printers {compat_printers[:4]} do not include active printer '{ident}'",
+            )
+        if target_nozzle is not None:
+            nozzle_ok = False
+            for cp in matched_printer_entries:
+                cp_nozzles = _extract_name_nozzles(cp, "machine")
+                if not cp_nozzles or all(abs(v - target_nozzle) <= 0.015 for v in cp_nozzles):
+                    nozzle_ok = True
+                    break
+            if not nozzle_ok:
+                return (
+                    False,
+                    True,
+                    f"compatible_printers for '{ident}' ({matched_printer_entries[:4]}) do not match {target_nozzle:g} mm nozzle",
+                )
+        compat_matches = True
+
+    # 3. Effective compatible_printers_condition positive printer_model== checks.
+    cond_models = _extract_condition_models(compat_cond)
+    if cond_models:
+        cond_matches = any(
+            _text_matches_alias(cm, eff_aliases) or _text_matches_alias(ident, [cm.lower()])
+            for cm in cond_models
+        )
+        if not cond_matches:
+            return (
+                False,
+                True,
+                f"compatible_printers_condition restricts printer_model to {cond_models}, not '{ident}'",
+            )
+        compat_matches = True
+
+    # 4. Explicit '@Printer' suffix check in process/filament/machine names.
+    at_matches = False
+    if "@" in name:
+        after_at = name.split("@", 1)[1].strip()
+        if after_at:
+            if _text_matches_alias(after_at, eff_aliases):
+                at_matches = True
+            else:
+                return (
+                    False,
+                    True,
+                    f"profile target '@{after_at}' belongs to another printer, not '{ident}'",
+                )
+
+    # 5. Machine-type and process-type identity checks.
+    ident_low = ident.lower()
+    name_matches_ident = ident_low in name_low or _text_matches_alias(name, [ident_low])
+    if ptype == "machine":
+        if not (name_matches_ident or (printer_model and _text_matches_alias(printer_model, [ident_low]))):
+            return (
+                False,
+                True,
+                f"machine profile '{name}' does not match active printer '{ident}'",
+            )
+        return True, False, None
+
+    if ptype == "process":
+        if name_matches_ident or at_matches or compat_matches or bool(printer_model):
+            return True, False, None
+        return (
+            False,
+            True,
+            f"process profile '{name}' does not declare compatibility with active printer '{ident}'",
+        )
+
+    # 6. Filament-type check: generic filaments are allowed, but other-printer bindings are rejected.
+    for pat in _KNOWN_OTHER_PRINTER_PATTERNS:
+        if pat in name_low and pat not in ident_low and not _text_matches_alias(pat, eff_aliases):
+            return (
+                False,
+                True,
+                f"filament profile '{name}' references another printer ('{pat.strip()}'), not '{ident}'",
+            )
+    matched = bool(name_matches_ident or at_matches or compat_matches or printer_model)
+    return matched, False, None
 
 
 def _slugify(text: str) -> str:
@@ -77,11 +401,56 @@ def _slugify(text: str) -> str:
     return slug or "profile"
 
 
+def _resolve_node_in_index(
+    node: dict[str, Any],
+    node_name: str,
+    node_type: str,
+    by_type_name: dict[tuple[str, str], tuple[Path, dict[str, Any]]],
+    by_name: dict[str, tuple[Path, dict[str, Any]]],
+    *,
+    memo: dict[tuple[str, str], tuple[dict[str, Any], list[str]]] | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    visiting: list[str] = []
+
+    def resolve(cur: dict[str, Any], cur_name: str, cur_type: str) -> tuple[dict[str, Any], list[str]]:
+        cache_key = (cur_type, cur_name)
+        if memo is not None and cache_key in memo:
+            cached_data, cached_chain = memo[cache_key]
+            return copy.deepcopy(cached_data), list(cached_chain)
+        if cur_name in visiting:
+            cycle = " -> ".join([*visiting, cur_name])
+            raise ValueError(f"Profile inheritance cycle detected: {cycle}")
+        visiting.append(cur_name)
+        parent_name = cur.get("inherits")
+        if parent_name:
+            parent_str = str(parent_name).strip()
+            found = by_type_name.get((cur_type, parent_str)) or by_name.get(parent_str)
+            if found is None:
+                visiting.pop()
+                raise FileNotFoundError(
+                    f"Parent profile '{parent_str}' (inherited by '{cur_name}') not found in search dirs."
+                )
+            _, parent_data = found
+            parent_type = str(parent_data.get("type") or cur_type).strip().lower()
+            merged_parent, parent_chain = resolve(parent_data, parent_str, parent_type)
+            merged = _deep_merge(merged_parent, cur)
+            chain = [*parent_chain, cur_name]
+        else:
+            merged = copy.deepcopy(cur)
+            chain = [cur_name]
+        visiting.pop()
+        if memo is not None:
+            memo[cache_key] = (copy.deepcopy(merged), list(chain))
+        return merged, chain
+
+    return resolve(node, node_name, node_type)
+
+
 def index_profile_dirs(dirs: list[Path]) -> dict[str, Any]:
-    """Scan Orca / Snapmaker Orca / Bambu JSON profile folders into a lookup index."""
+    """Scan Orca / Snapmaker Orca / Bambu JSON profile folders into a lookup index with inherited fields."""
     by_type_name: dict[tuple[str, str], tuple[Path, dict[str, Any]]] = {}
     by_name: dict[str, tuple[Path, dict[str, Any]]] = {}
-    entries: list[dict[str, Any]] = []
+    raw_entries: list[tuple[Path, dict[str, Any], str, str]] = []
 
     for root_dir in dirs:
         if not root_dir.is_dir():
@@ -102,16 +471,40 @@ def index_profile_dirs(dirs: list[Path]) -> dict[str, Any]:
             # Later dirs (e.g. user overrides) take precedence over system profiles.
             by_type_name[key] = (json_path, data)
             by_name[name_str] = (json_path, data)
-            entries.append(
-                {
-                    "name": name_str,
-                    "type": ptype,
-                    "instantiation": str(data.get("instantiation", "")).lower() == "true",
-                    "inherits": data.get("inherits"),
-                    "nozzle_diameters": _extract_json_nozzles(data),
-                    "path": str(json_path),
-                }
-            )
+            raw_entries.append((json_path, data, name_str, ptype))
+
+    memo: dict[tuple[str, str], tuple[dict[str, Any], list[str]]] = {}
+    entries: list[dict[str, Any]] = []
+    for json_path, data, name_str, ptype in raw_entries:
+        effective = data
+        inheritance_error: str | None = None
+        if data.get("inherits"):
+            try:
+                effective, _ = _resolve_node_in_index(
+                    data, name_str, ptype, by_type_name, by_name, memo=memo
+                )
+            except Exception as exc:
+                inheritance_error = str(exc)
+
+        raw_nozzles = _extract_json_nozzles(data)
+        eff_nozzles = _extract_json_nozzles(effective)
+        entries.append(
+            {
+                "name": name_str,
+                "type": ptype,
+                "instantiation": str(data.get("instantiation", "")).lower() == "true",
+                "inherits": data.get("inherits"),
+                "nozzle_diameters": raw_nozzles,
+                "effective_nozzle_diameters": eff_nozzles,
+                "effective_printer_model": str(effective.get("printer_model") or "").strip(),
+                "effective_compatible_printers": _extract_compatible_printers(effective),
+                "effective_compatible_condition": str(
+                    effective.get("compatible_printers_condition") or ""
+                ).strip(),
+                "inheritance_error": inheritance_error,
+                "path": str(json_path),
+            }
+        )
     return {"by_type_name": by_type_name, "by_name": by_name, "entries": entries}
 
 
@@ -155,33 +548,9 @@ def flatten_profile_data(
     ptype = str(raw_target.get("type") or "").strip().lower()
     target_name = str(raw_target.get("name") or target_path.stem)
 
-    chain: list[str] = []
-    visiting: list[str] = []
-
-    def resolve(node: dict[str, Any], node_name: str, node_type: str) -> dict[str, Any]:
-        if node_name in visiting:
-            cycle = " -> ".join([*visiting, node_name])
-            raise ValueError(f"Profile inheritance cycle detected: {cycle}")
-        visiting.append(node_name)
-        parent_name = node.get("inherits")
-        if parent_name:
-            parent_str = str(parent_name).strip()
-            found = by_type_name.get((node_type, parent_str)) or by_name.get(parent_str)
-            if found is None:
-                raise FileNotFoundError(
-                    f"Parent profile '{parent_str}' (inherited by '{node_name}') not found in search dirs."
-                )
-            _, parent_data = found
-            parent_type = str(parent_data.get("type") or node_type).strip().lower()
-            merged_parent = resolve(parent_data, parent_str, parent_type)
-            merged = _deep_merge(merged_parent, node)
-        else:
-            merged = copy.deepcopy(node)
-        visiting.pop()
-        chain.append(node_name)
-        return merged
-
-    flattened = resolve(raw_target, target_name, ptype)
+    flattened, chain = _resolve_node_in_index(
+        raw_target, target_name, ptype, by_type_name, by_name
+    )
     flattened.pop("inherits", None)
     flattened["instantiation"] = "true"
     flattened.setdefault("from", "User")
@@ -257,14 +626,20 @@ def _select_profile(
     require_nozzle: bool = False,
     prefer_terms: list[str] | None = None,
     explicit_query: str | None = None,
+    machine_identity: str | None = None,
+    machine_aliases: list[str] | None = None,
+    selected_machine_name: str | None = None,
+    rejected_out: list[dict[str, str]] | None = None,
 ) -> tuple[Path | None, list[str]]:
-    """Select one unambiguous profile honoring mandatory machine/nozzle constraints.
+    """Select one unambiguous profile honoring mandatory physical machine and nozzle constraints.
 
-    Returns (chosen_path, ambiguous_names). When ambiguous_names is non-empty,
-    multiple candidates tied for best match and require explicit user confirmation.
+    Explicit queries narrow ambiguity among physically compatible candidates; they NEVER
+    bypass machine identity, effective (post-inheritance) nozzle diameter, or name-vs-JSON
+    nozzle consistency checks.
     """
     req = (required_term or "").strip()
-    if not req:
+    exp = (explicit_query or "").strip()
+    if not req and not exp:
         return None, []
 
     cands = [e for e in entries if e["type"] == ptype and e.get("instantiation")]
@@ -274,31 +649,108 @@ def _select_profile(
         return None, []
 
     req_low = req.lower()
-    exp_low = (explicit_query or "").strip().lower()
+    exp_low = exp.lower()
     prefer = [t.strip().lower() for t in (prefer_terms or []) if t and t.strip()]
     query_ctx = " ".join(x for x in (req_low, exp_low, *prefer) if x)
+
+    eff_machine_ident = (
+        _clean_machine_identity(machine_identity)
+        if machine_identity is not None
+        else (_clean_machine_identity(req) if ptype in {"machine", "process"} else "")
+    )
+    eff_aliases = list(machine_aliases or ([eff_machine_ident.lower()] if eff_machine_ident else []))
 
     scored: list[tuple[int, dict[str, Any]]] = []
     for entry in cands:
         name = str(entry["name"])
         name_low = name.lower()
-        if req_low not in name_low:
+
+        if exp_low and exp_low not in name_low:
             continue
-        nozzle_hit, nozzle_conflict = _nozzle_status(entry, target_nozzle)
-        if nozzle_conflict:
-            # Allow overriding nozzle conflict ONLY when user explicitly typed a nozzle in their query.
-            if not (exp_low and _extract_name_nozzles(exp_low, "machine")):
+        if ptype == "filament":
+            if req_low and req_low not in name_low:
                 continue
+        else:
+            # For machine/process, match either the required term directly OR effective machine metadata.
+            eff_pm = str(entry.get("effective_printer_model") or entry.get("printer_model") or "").lower()
+            eff_cp = [str(c).lower() for c in (entry.get("effective_compatible_printers") or entry.get("compatible_printers") or [])]
+            has_req = (
+                not req_low
+                or req_low in name_low
+                or (eff_pm and req_low in eff_pm)
+                or any(req_low in cp for cp in eff_cp)
+                or (ptype == "process" and "@" in name_low and _text_matches_alias(name_low.split("@", 1)[1], eff_aliases))
+            )
+            if not has_req:
+                if exp_low and rejected_out is not None:
+                    rejected_out.append(
+                        {
+                            "type": ptype,
+                            "name": name,
+                            "reason": f"does not belong to active printer '{eff_machine_ident or req}'",
+                        }
+                    )
+                continue
+
+        # Mandatory physical machine identity check (never bypassed by explicit_query).
+        if eff_machine_ident:
+            m_hit, m_conflict, m_reason = _machine_compatibility_detail(
+                entry,
+                ptype,
+                machine_identity=eff_machine_ident,
+                aliases=eff_aliases,
+                selected_machine_name=selected_machine_name,
+                target_nozzle=target_nozzle,
+            )
+            if m_conflict:
+                if rejected_out is not None:
+                    rejected_out.append({"type": ptype, "name": name, "reason": m_reason or "machine mismatch"})
+                continue
+        else:
+            m_hit = False
+
+        # Mandatory physical nozzle check using effective (post-inheritance) JSON + name (never bypassed).
+        eff_json_nozzles = entry.get("effective_nozzle_diameters")
+        if eff_json_nozzles is None:
+            eff_json_nozzles = entry.get("nozzle_diameters") or []
+        nozzle_hit, nozzle_conflict, n_reason = _nozzle_match_detail(
+            name=name,
+            ptype=ptype,
+            json_nozzles=list(eff_json_nozzles),
+            target_nozzle=target_nozzle,
+            compatible_printers=list(
+                entry.get("effective_compatible_printers") or entry.get("compatible_printers") or []
+            ),
+            compatible_condition=str(
+                entry.get("effective_compatible_condition")
+                or entry.get("compatible_printers_condition")
+                or ""
+            ),
+        )
+        if nozzle_conflict:
+            if rejected_out is not None:
+                rejected_out.append({"type": ptype, "name": name, "reason": n_reason or "nozzle mismatch"})
+            continue
         if require_nozzle and not nozzle_hit:
+            if exp_low and rejected_out is not None:
+                rejected_out.append(
+                    {
+                        "type": ptype,
+                        "name": name,
+                        "reason": f"does not declare matching {target_nozzle:g} mm nozzle",
+                    }
+                )
             continue
 
         score = 10 if entry.get("instantiation") else 0
         if exp_low and name_low == exp_low:
             score += 200
-        elif name_low == req_low:
+        elif req_low and name_low == req_low:
             score += 100
         else:
             score += 20
+        if m_hit:
+            score += 10
         if nozzle_hit:
             score += 25
         for term in prefer:
@@ -316,11 +768,78 @@ def _select_profile(
     best = [e for s, e in scored if s == best_score]
     if len(best) == 1:
         return Path(best[0]["path"]), []
-    # Deduplicate identical paths/names while flagging genuine multi-profile ambiguity.
     unique_names = sorted({str(e["name"]) for e in best})
     if len(unique_names) == 1:
         return Path(best[0]["path"]), []
     return None, unique_names
+
+
+def _validate_flattened_profile(
+    data: dict[str, Any],
+    ptype: str,
+    *,
+    profile: PrinterProfile,
+    machine_identity: str,
+    aliases: list[str],
+    selected_machine_name: str | None = None,
+) -> list[str]:
+    """Post-inheritance validation of flattened JSON before transactional commit."""
+    errors: list[str] = []
+    name = str(data.get("name") or "")
+    json_nozzles = _extract_json_nozzles(data)
+    compat_printers = _extract_compatible_printers(data)
+    compat_cond = str(data.get("compatible_printers_condition") or "").strip()
+
+    nozzle_hit, nozzle_conflict, n_reason = _nozzle_match_detail(
+        name=name,
+        ptype=ptype,
+        json_nozzles=json_nozzles,
+        target_nozzle=profile.nozzle_mm,
+        compatible_printers=compat_printers,
+        compatible_condition=compat_cond,
+    )
+    if nozzle_conflict:
+        errors.append(f"{ptype} '{name}': {n_reason}")
+    elif ptype == "machine" and not nozzle_hit:
+        errors.append(
+            f"machine '{name}': flattened profile does not declare matching {profile.nozzle_mm:g} mm nozzle"
+        )
+
+    pseudo_entry = {
+        "name": name,
+        "type": ptype,
+        "effective_printer_model": str(data.get("printer_model") or "").strip(),
+        "effective_compatible_printers": compat_printers,
+        "effective_compatible_condition": compat_cond,
+    }
+    _, m_conflict, m_reason = _machine_compatibility_detail(
+        pseudo_entry,
+        ptype,
+        machine_identity=machine_identity,
+        aliases=aliases,
+        selected_machine_name=selected_machine_name,
+        target_nozzle=profile.nozzle_mm,
+    )
+    if m_conflict:
+        errors.append(f"{ptype} '{name}': {m_reason}")
+
+    return errors
+
+
+def _snapshot_file(path: Path) -> bytes | None:
+    return path.read_bytes() if path.is_file() else None
+
+
+def _restore_file(path: Path, data: bytes | None) -> None:
+    if data is None:
+        try:
+            if path.is_file():
+                path.unlink()
+        except OSError:
+            pass
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
 
 def sync_profiles(
@@ -334,7 +853,7 @@ def sync_profiles(
     save_to_profile: bool = True,
     fix_zero_density: bool = False,
 ) -> dict[str, Any]:
-    """Auto-discover local slicer profiles, flatten them into profiles/local/<id>/, and wire config."""
+    """Auto-discover local slicer profiles, validate inherited constraints, and commit transactionally."""
     base = root or repo_root()
     if profile is None:
         profile, _, _ = load_profile(base)
@@ -357,39 +876,52 @@ def sync_profiles(
         }
 
     nozzle_str = f"{profile.nozzle_mm:g}"
-    machine_identity = (profile.expected_printer_id_contains or profile.name or "").strip()
+    raw_identity = (profile.expected_printer_id_contains or profile.name or "").strip()
+    machine_identity = _clean_machine_identity(raw_identity) or raw_identity
+    aliases = _machine_aliases(profile, machine_identity)
     first_material = next((str(m).strip() for m in (profile.materials or []) if str(m).strip()), "")
     vendor_hints: list[str] = []
-    if profile.vendor and profile.vendor != "generic":
+    if profile.vendor and profile.vendor not in {"generic", "generic-klipper"}:
         vendor_hints.append(profile.vendor)
-    if machine_identity:
-        vendor_hints.append(machine_identity)
-        short_model = machine_identity.split()[-1]
-        if len(short_model) >= 2 and short_model.lower() not in {h.lower() for h in vendor_hints}:
-            vendor_hints.append(short_model)
+    for alias in aliases:
+        if alias not in {h.lower() for h in vendor_hints}:
+            vendor_hints.append(alias)
 
-    m_req = (machine_query or "").strip() or machine_identity
-    p_req = (process_query or "").strip() or machine_identity
-    f_req = (filament_query or "").strip() or first_material
+    rejected: list[dict[str, str]] = []
 
     m_src, m_amb = _select_profile(
         entries,
         "machine",
-        required_term=m_req,
+        required_term=machine_identity,
         target_nozzle=profile.nozzle_mm,
-        require_nozzle=not bool(machine_query),
+        require_nozzle=True,
         prefer_terms=[nozzle_str],
         explicit_query=machine_query,
+        machine_identity=machine_identity,
+        machine_aliases=aliases,
+        rejected_out=rejected,
     )
+    selected_machine_name: str | None = None
+    if m_src is not None:
+        for e in entries:
+            if Path(e["path"]) == m_src and e["type"] == "machine":
+                selected_machine_name = str(e["name"])
+                break
+
     p_src, p_amb = _select_profile(
         entries,
         "process",
-        required_term=p_req,
+        required_term=machine_identity,
         target_nozzle=profile.nozzle_mm,
         require_nozzle=False,
         prefer_terms=[] if process_query else ["0.20", "standard", nozzle_str],
         explicit_query=process_query,
+        machine_identity=machine_identity,
+        machine_aliases=aliases,
+        selected_machine_name=selected_machine_name,
+        rejected_out=rejected,
     )
+    f_req = (filament_query or "").strip() or first_material
     f_src, f_amb = _select_profile(
         entries,
         "filament",
@@ -398,6 +930,10 @@ def sync_profiles(
         require_nozzle=False,
         prefer_terms=[] if filament_query else [*vendor_hints, nozzle_str],
         explicit_query=filament_query,
+        machine_identity=machine_identity,
+        machine_aliases=aliases,
+        selected_machine_name=selected_machine_name,
+        rejected_out=rejected,
     )
 
     ambiguous = {
@@ -412,6 +948,7 @@ def sync_profiles(
             "tool": "u1-profiles",
             "needs_confirmation": True,
             "ambiguous": ambiguous,
+            "rejected": rejected,
             "error": (
                 f"Ambiguous slicer profiles for '{profile.name}' ({nozzle_str} mm nozzle): {detail}. "
                 "Ask the user to confirm and pass explicit --machine, --process and --filament."
@@ -425,93 +962,187 @@ def sync_profiles(
             for kind, src in (("machine", m_src), ("process", p_src), ("filament", f_src))
             if src is None
         ]
-        if profile.key or "machine" in missing_kinds:
-            return {
-                "ok": False,
-                "tool": "u1-profiles",
-                "needs_confirmation": True,
-                "missing": missing_kinds,
-                "error": (
-                    f"Could not unambiguously match {', '.join(missing_kinds)} profile(s) for "
-                    f"'{profile.name}' ({nozzle_str} mm nozzle, material '{f_req or 'unset'}'). "
-                    "Check `u1 profiles list` and specify --machine, --process and --filament."
-                ),
-            }
+        rej_summary = (
+            " Rejected incompatible candidates: "
+            + "; ".join(f"{r['type']} '{r['name']}' ({r['reason']})" for r in rejected[:6])
+            + "."
+            if rejected
+            else ""
+        )
+        return {
+            "ok": False,
+            "tool": "u1-profiles",
+            "needs_confirmation": True,
+            "missing": missing_kinds,
+            "rejected": rejected,
+            "error": (
+                f"Could not match physically compatible {', '.join(missing_kinds)} profile(s) for "
+                f"'{profile.name}' ({nozzle_str} mm nozzle, material '{f_req or 'unset'}').{rej_summary} "
+                "If your physical nozzle changed, run `u1 profile set --nozzle <mm>` first."
+            ),
+            "hint": "Check `u1 profiles list` and specify compatible --machine, --process and --filament.",
+        }
 
     out_dir = base / "profiles" / "local"
     out_dir = out_dir / "printers" / profile.key if profile.key else out_dir / _slugify(profile.id)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging_dir = Path(tempfile.mkdtemp(prefix=f".sync-staging-{out_dir.name}-", dir=str(out_dir.parent)))
 
+    managed_files = ("machine.json", "process.json", "filament_default.json", "manifest.json")
     results: dict[str, Any] = {}
     errors: list[str] = []
     warnings: list[str] = []
 
-    for label, src_path, filename in (
-        ("machine", m_src, "machine.json"),
-        ("process", p_src, "process.json"),
-        ("filament", f_src, "filament_default.json"),
-    ):
-        if src_path is None:
-            warnings.append(f"Could not auto-match a '{label}' profile for {profile.name}.")
-            continue
-        res = flatten_to_file(src_path, out_dir / filename, dirs, fix_zero_density=fix_zero_density)
-        results[label] = res
-        if not res.get("ok"):
-            errors.append(f"{label}: {res.get('error')}")
-        else:
+    try:
+        # Phase 1: Flatten all 3 profiles into isolated staging directory (live files untouched).
+        staged_payloads: dict[str, dict[str, Any]] = {}
+        for label, src_path, filename in (
+            ("machine", m_src, "machine.json"),
+            ("process", p_src, "process.json"),
+            ("filament", f_src, "filament_default.json"),
+        ):
+            res = flatten_to_file(src_path, staging_dir / filename, dirs, fix_zero_density=fix_zero_density)
+            results[label] = res
+            if not res.get("ok"):
+                errors.append(f"{label}: {res.get('error')}")
+                continue
             warnings.extend(res.get("warnings") or [])
+            try:
+                flat_data = json.loads((staging_dir / filename).read_text(encoding="utf-8"))
+                staged_payloads[label] = flat_data
+            except Exception as exc:
+                errors.append(f"{label}: invalid flattened JSON ({exc})")
 
-    machine_out = results.get("machine", {}).get("output") if results.get("machine", {}).get("ok") else None
-    process_out = results.get("process", {}).get("output") if results.get("process", {}).get("ok") else None
-    filament_out = results.get("filament", {}).get("output") if results.get("filament", {}).get("ok") else None
-    filaments_list = [filament_out] if filament_out else []
+        # Phase 2: Post-inheritance physical validation on all staged flattened files.
+        if not errors:
+            flat_machine_name = str(staged_payloads["machine"].get("name") or selected_machine_name or "")
+            for label in ("machine", "process", "filament"):
+                val_errors = _validate_flattened_profile(
+                    staged_payloads[label],
+                    label,
+                    profile=profile,
+                    machine_identity=machine_identity,
+                    aliases=aliases,
+                    selected_machine_name=flat_machine_name,
+                )
+                errors.extend(val_errors)
 
-    manifest = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "printer_id": profile.id,
-        "printer_name": profile.name,
-        "source_dirs": [str(d) for d in dirs],
-        "machine": machine_out,
-        "process": process_out,
-        "filaments": filaments_list,
-    }
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if errors:
+            return {
+                "ok": False,
+                "tool": "u1-profiles",
+                "rolled_back": True,
+                "output_dir": str(out_dir),
+                "details": results,
+                "warnings": warnings,
+                "errors": errors,
+                "error": "Profile sync aborted before commit; previous configuration preserved: " + "; ".join(errors),
+                "hint": "Fix the failing profile or pass compatible --machine, --process and --filament.",
+            }
 
-    if save_to_profile and (machine_out or process_out or filaments_list):
-        if machine_out:
-            profile.slicer["machine_profile"] = machine_out
-        if process_out:
-            profile.slicer["process_profile"] = process_out
-        if filaments_list:
-            profile.slicer["filament_profiles"] = filaments_list
-        save_profile(profile, base)
-        env_updates: dict[str, str] = {}
-        if machine_out:
-            env_updates["U1_ORCA_MACHINE"] = machine_out
-        if process_out:
-            env_updates["U1_ORCA_PROCESS"] = process_out
-        if filament_out:
-            env_updates["U1_ORCA_FILAMENT"] = filament_out
-        if env_updates and not profile.key:
-            upsert_env(base, env_updates)
+        # Phase 3: Prepare final paths, staged manifest, and validated candidate profile copy.
+        final_machine = str((out_dir / "machine.json").resolve())
+        final_process = str((out_dir / "process.json").resolve())
+        final_filament = str((out_dir / "filament_default.json").resolve())
+        filaments_list = [final_filament]
 
-    ok = bool(machine_out and process_out and filaments_list) and not errors
-    return {
-        "ok": ok,
-        "tool": "u1-profiles",
-        "output_dir": str(out_dir),
-        "machine": machine_out,
-        "process": process_out,
-        "filaments": filaments_list,
-        "details": results,
-        "warnings": warnings,
-        "errors": errors,
-        "hint": (
-            "Flattened profiles ready for headless `u1 slice`."
-            if ok
-            else "Some profiles could not be auto-matched. Run `u1 profiles list --source-dir <dir>` and flatten explicitly."
-        ),
-    }
+        manifest = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "printer_id": profile.id,
+            "printer_key": profile.key,
+            "printer_name": profile.name,
+            "nozzle_mm": profile.nozzle_mm,
+            "source_dirs": [str(d) for d in dirs],
+            "machine": final_machine,
+            "process": final_process,
+            "filaments": filaments_list,
+        }
+        (staging_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+        candidate_profile: PrinterProfile | None = None
+        if save_to_profile:
+            candidate_data = copy.deepcopy(profile.to_dict())
+            candidate_data["slicer"]["machine_profile"] = final_machine
+            candidate_data["slicer"]["process_profile"] = final_process
+            candidate_data["slicer"]["filament_profiles"] = list(filaments_list)
+            candidate_profile = PrinterProfile.from_dict(candidate_data)
+
+        # Phase 4: Snapshot all live files before atomic commit so any commit error rolls back completely.
+        out_dir_existed = out_dir.exists()
+        live_backup: dict[Path, bytes | None] = {
+            out_dir / fn: _snapshot_file(out_dir / fn) for fn in managed_files
+        }
+        if save_to_profile:
+            active_p = profile_path(base)
+            live_backup[active_p] = _snapshot_file(active_p)
+            archived_p = active_p.parent / "printers" / (profile.key or "default") / "profile.json"
+            live_backup[archived_p] = _snapshot_file(archived_p)
+            index_p = active_p.parent / "printers" / "INDEX.md"
+            live_backup[index_p] = _snapshot_file(index_p)
+            if not profile.key:
+                env_p = base / ".env"
+                live_backup[env_p] = _snapshot_file(env_p)
+
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for fn in managed_files:
+                os.replace(staging_dir / fn, out_dir / fn)
+
+            if save_to_profile and candidate_profile is not None:
+                save_profile(candidate_profile, base)
+                if not profile.key:
+                    upsert_env(
+                        base,
+                        {
+                            "U1_ORCA_MACHINE": final_machine,
+                            "U1_ORCA_PROCESS": final_process,
+                            "U1_ORCA_FILAMENT": final_filament,
+                        },
+                    )
+        except Exception as exc:
+            for path, old_bytes in live_backup.items():
+                _restore_file(path, old_bytes)
+            if not out_dir_existed and out_dir.is_dir():
+                try:
+                    if not any(out_dir.iterdir()):
+                        out_dir.rmdir()
+                except OSError:
+                    pass
+            return {
+                "ok": False,
+                "tool": "u1-profiles",
+                "rolled_back": True,
+                "output_dir": str(out_dir),
+                "details": results,
+                "warnings": warnings,
+                "errors": [str(exc)],
+                "error": f"Profile sync commit failed and was rolled back; previous configuration preserved: {exc}",
+            }
+
+        # Update in-memory profile & result output paths only after commit succeeds.
+        if save_to_profile:
+            profile.slicer["machine_profile"] = final_machine
+            profile.slicer["process_profile"] = final_process
+            profile.slicer["filament_profiles"] = list(filaments_list)
+
+        results["machine"]["output"] = final_machine
+        results["process"]["output"] = final_process
+        results["filament"]["output"] = final_filament
+
+        return {
+            "ok": True,
+            "tool": "u1-profiles",
+            "output_dir": str(out_dir),
+            "machine": final_machine,
+            "process": final_process,
+            "filaments": filaments_list,
+            "details": results,
+            "warnings": warnings,
+            "errors": [],
+            "hint": "Flattened profiles ready for headless `u1 slice`.",
+        }
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
 
 
 def main(argv: list[str] | None = None) -> int:

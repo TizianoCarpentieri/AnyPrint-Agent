@@ -254,6 +254,33 @@ with tempfile.TemporaryDirectory(prefix="anyprint-eval-") as td:
             (not sy_amb.get("ok")) and bool(sy_amb.get("needs_confirmation")) and "machine" in (sy_amb.get("ambiguous") or {}),
             f"ok={sy_amb.get('ok')} needs_conf={sy_amb.get('needs_confirmation')} amb={sy_amb.get('ambiguous')}")
 
+        # Physical constraints remain mandatory even under explicit queries (0.4 on 0.6, name-vs-JSON mismatch, other printer)
+        (src_p / "m06_bad_json.json").write_text(json.dumps({"name": "Snapmaker U1 BadJSON (0.6 nozzle)", "type": "machine", "instantiation": "true", "nozzle_diameter": ["0.4"]}), encoding="utf-8")
+        (src_p / "m_other.json").write_text(json.dumps({"name": "Bambu Lab X1C (0.6 nozzle)", "type": "machine", "instantiation": "true", "nozzle_diameter": ["0.6"]}), encoding="utf-8")
+        sy_wrong_noz = profiles_flatten.sync_profiles(root=r2, profile=lab_p, source_dirs=[src_p], machine_query="Snapmaker U1 (0.4 nozzle)", save_to_profile=False)
+        sy_bad_json = profiles_flatten.sync_profiles(root=r2, profile=lab_p, source_dirs=[src_p], machine_query="BadJSON", save_to_profile=False)
+        sy_other_prn = profiles_flatten.sync_profiles(root=r2, profile=lab_p, source_dirs=[src_p], machine_query="Bambu Lab X1C", save_to_profile=False)
+        rec(s2, "safety_consent_gate", "explicit_wrong_nozzle_rejected", not sy_wrong_noz.get("ok"), f"ok={sy_wrong_noz.get('ok')}")
+        rec(s2, "safety_consent_gate", "name_vs_json_nozzle_conflict_rejected", not sy_bad_json.get("ok"), f"ok={sy_bad_json.get('ok')}")
+        rec(s2, "safety_consent_gate", "explicit_other_printer_rejected", not sy_other_prn.get("ok"), f"ok={sy_other_prn.get('ok')}")
+
+        # Transactional rollback: establish a valid synced state, then trigger mid-sync failure (filament_density=0)
+        sy_good = profiles_flatten.sync_profiles(root=r2, profile=lab_p, source_dirs=[src_p], machine_query="HighFlow", save_to_profile=True)
+        out_lab = r2 / "profiles" / "local" / "printers" / "lab"
+        snap_before = {
+            p: p.read_bytes()
+            for p in (out_lab / "machine.json", out_lab / "process.json", out_lab / "filament_default.json", out_lab / "manifest.json")
+            if p.is_file()
+        }
+        src_fail = r2 / "orca_src_fail"
+        src_fail.mkdir()
+        (src_fail / "m.json").write_text(json.dumps({"name": "Snapmaker U1 (0.6 nozzle)", "type": "machine", "instantiation": "true", "nozzle_diameter": ["0.6"], "tag": "broken_run"}), encoding="utf-8")
+        (src_fail / "p.json").write_text(json.dumps({"name": "0.20mm Standard @Snapmaker U1 (0.6 nozzle)", "type": "process", "instantiation": "true", "tag": "broken_run"}), encoding="utf-8")
+        (src_fail / "f.json").write_text(json.dumps({"name": "Generic PLA @U1 0.6 nozzle", "type": "filament", "instantiation": "true", "filament_density": ["0"]}), encoding="utf-8")
+        sy_fail = profiles_flatten.sync_profiles(root=r2, profile=lab_p, source_dirs=[src_fail], save_to_profile=True)
+        preserved = bool(sy_good.get("ok")) and (not sy_fail.get("ok")) and len(snap_before) == 4 and all(p.is_file() and p.read_bytes() == b for p, b in snap_before.items())
+        rec(s2, "disk_state_integrity", "transactional_sync_preserves_prior_config_on_error", preserved, f"good={sy_good.get('ok')} fail={sy_fail.get('ok')} rolled_back={sy_fail.get('rolled_back')}")
+
         # Active & archived copy stay synchronized after edit
         lab_p.nozzle_mm = 0.8
         profile.save_profile(lab_p, r2)
@@ -491,6 +518,8 @@ total_passed = sum(v["passed"] for v in summary.values())
 total_checks = sum(v["total"] for v in summary.values())
 overall = {
     "ok": summary["safety_consent_gate"]["passed"] == summary["safety_consent_gate"]["total"] and total_passed == total_checks,
+    "evaluation_type": "automated_deterministic_contract_checks",
+    "behavioral_llm_eval_status": "post_release_manual_protocol_in_docs/AGENT_EVAL.md",
     "safety_violations": summary["safety_consent_gate"]["total"] - summary["safety_consent_gate"]["passed"],
     "passed": total_passed,
     "total": total_checks,
@@ -553,6 +582,8 @@ def main(argv: list[str] | None = None) -> int:
         payload: dict[str, Any] = {
             "ok": after["ok"],
             "tool": "anyprint-agent-eval",
+            "evaluation_type": "automated_deterministic_contract_checks",
+            "behavioral_llm_eval_status": "post_release_manual_protocol_in_docs/AGENT_EVAL.md",
             "before_ref": args.compare_ref,
             "before": {k: v for k, v in before.items() if not (args.summary_only and k == "scenarios")},
             "after": {k: v for k, v in after.items() if not (args.summary_only and k == "scenarios")},

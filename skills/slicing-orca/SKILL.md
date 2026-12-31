@@ -9,7 +9,7 @@ Default di progetto (Livello 0): **apri `part.3mf` nello slicer GUI**. Questa sk
 
 ## Passo 1 — Profili flattened automatici (per la stampante attiva)
 
-Prima di sincronizzare o affettare, conferma la stampante attiva con `python scripts/u1 profile show` (chiave, ugello, slicer, materiale). I JSON di Orca / Snapmaker Orca / Bambu Studio con `"inherits"` falliscono silenziosamente in CLI. `u1 profiles sync` applica **macchina e diametro ugello come vincoli obbligatori** e restituisce `needs_confirmation: true` con la lista dei candidati se c'è ambiguità:
+Prima di sincronizzare o affettare, conferma la stampante attiva con `python scripts/u1 profile show` (chiave, ugello, slicer, materiale). I JSON di Orca / Snapmaker Orca / Bambu Studio con `"inherits"` falliscono silenziosamente in CLI. `u1 profiles sync` applica **identità macchina e diametro ugello (verificati anche dopo risoluzione dell'ereditarietà `inherits` e incrociando nome profilo vs JSON `nozzle_diameter`) come vincoli fisici obbligatori** — anche quando si passano `--machine`, `--process` o `--filament`, che servono solo a risolvere ambiguità tra candidati compatibili (se hai cambiato ugello fisico, aggiorna prima il profilo con `u1 profile set --nozzle <mm>`). La sincronizzazione è **transazionale**: in caso di errore su uno qualunque dei tre profili o in fase di salvataggio, l'intera configurazione valida precedente (`machine.json`, `process.json`, `filament_default.json`, `manifest.json` e `.u1/profile.json`) resta intatta. In caso di ambiguità il CLI restituisce `needs_confirmation: true` con la lista dei candidati:
 
 ```bash
 python scripts/u1 profiles list
