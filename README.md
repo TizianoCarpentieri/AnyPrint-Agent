@@ -1,6 +1,8 @@
-# snapmaker_AI_Agent — AI Agent Toolkit for 3D Printing (Text, Photo & CAD to Print-Ready `.3mf`)
+# AnyPrint Agent
 
-**Turn plain words, photos, or existing STLs into verified, print-ready `.3mf` files — using any AI coding agent (Claude Code, Cursor, Codex, Antigravity, Copilot, Grok), parametric CAD, Hyper3D Rodin MCP, local GPU AI 3D, and slicer-aware 3-variant print optimization for Snapmaker U1, Bambu Lab, Prusa, Klipper/Voron, Creality, and any FDM 3D printer.**
+**Any idea. Any printer. One AI agent.**
+
+An open, harness-agnostic AI agent toolkit that learns your printers, understands your materials, and turns your ideas into print-ready 3D models.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%20(via%20uv)-3776AB.svg)](#manual-1-command-install-optional)
@@ -9,15 +11,15 @@
 [![Hyper3D Rodin MCP](https://img.shields.io/badge/MCP-Hyper3D%20Rodin%20Ready-ff6b35.svg)](skills/rodin-mcp/SKILL.md)
 [![Slicers: Snapmaker Orca | OrcaSlicer | Bambu | Prusa | Cura](https://img.shields.io/badge/Slicers-Orca%20%7C%20Bambu%20%7C%20Prusa%20%7C%20Cura-0ea5e9.svg)](#supported-printers--slicers-adaptive-by-design)
 
-<p align="center"><img src="https://tizianocarpentieri.github.io/assets/snapmaker-ai-agent-hero.gif" alt="AI Agent for 3D Printing: parametric CAD wireframe deposited layer by layer onto a 3D print bed with automated DfAM laser inspection and multi-color 3MF export." width="760"></p>
+<p align="center"><img src="https://tizianocarpentieri.github.io/assets/anyprint-agent-hero.gif" alt="AI Agent for 3D Printing: parametric CAD wireframe deposited layer by layer onto a 3D print bed with automated DfAM laser inspection and multi-color 3MF export." width="760"></p>
 
-Created by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [Website](https://tizianocarpentieri.github.io/snapmaker-ai-agent/) · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/) · [MIT License](LICENSE) · [Entry Map](PROJECT_INDEX.md)
+Created by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [Website](https://tizianocarpentieri.github.io/anyprint-agent/) · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/) · [MIT License](LICENSE) · [Entry Map](PROJECT_INDEX.md)
 
 ---
 
 ## Why This Exists (Beyond "Ask ChatGPT for an STL")
 
-Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broken non-manifold meshes, wrong tolerances, unprintable details, or unsafe G-code. **`snapmaker_AI_Agent`** turns any terminal-capable AI assistant into a **safe, deterministic 3D printing engineer**:
+Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broken non-manifold meshes, wrong tolerances, unprintable details, or unsafe G-code. **AnyPrint Agent** turns any terminal-capable AI assistant into a **safe, deterministic 3D printing engineer**:
 
 - **Inspects your PC first (`u1 doctor`):** automatically checks whether your computer has **local AI 3D GPU** capability, **CAD** (`OpenSCAD` / `build123d`) for precision parts and edits, **Blender 5.1+ & official Blender Lab MCP** ([skills/blender-mcp/SKILL.md](skills/blender-mcp/SKILL.md)) for surgical localized mesh fixes, analytical plinths, and keyed splits, **CPU image/mesh verification** (`u1 preview` 7 angles, `u1 dfam`, `u1 mesh`, `u1 eval`, `u1 mv-check`), **Hyper3D Rodin MCP** (`https://api.hyper3d.com/api/mcp`) or `@hyper3d/cli`, and **installed slicers**.
 - **Picks the right engine — never forces a bad local result:** uses parametric **OpenSCAD / build123d CAD** for mechanical parts and dimensional modifications; for organic sculptures, figurines, or photos, supports **local GPU AI 3D** (`Pixal3D`, `Pixal3D MV`, `Direct3D-V3`, `TRELLIS.2`) AND **guided Hyper3D Rodin MCP** (works on any laptop without an NVIDIA GPU — walking you through MCP setup, OAuth login, and an explicit action-plan consent before spending a single credit).
@@ -31,7 +33,7 @@ Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broke
 
 Open any AI agent with shell and local file access (**Claude Code, Cursor, OpenAI Codex, Google Antigravity, GitHub Copilot, Windsurf, Grok, …**) and paste:
 
-> Use snapmaker_AI_Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/snapmaker_AI_Agent. Clone it, run the bootstrap and `u1 doctor` / `u1 discover`, read `AGENTS.md`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), help me configure my 3D printer, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
+> Use AnyPrint Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/AnyPrint-Agent. Clone it, read `AGENTS.md`, ask before installing dependencies, run `u1 doctor` and `u1 discover`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), ask which printer, nozzle and material I want to use, help me configure the printer, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
 
 **No pre-installed Python is required** on Windows, macOS, or Linux — the 1-command bootstrap installs `uv`, manages Python 3.12, installs OpenSCAD if needed, and detects your installed slicers automatically.
 
@@ -39,7 +41,9 @@ Open any AI agent with shell and local file access (**Claude Code, Cursor, OpenA
 
 ## End-to-End Workflow
 
-<p align="center"><img src="https://tizianocarpentieri.github.io/assets/snapmaker-ai-agent-how-it-works-en.gif" alt="Five steps from plain request to verified 3D print: discovery, hardware adaptation across Snapmaker U1, Bambu Lab, Prusa, Creality and Voron, CAD/AI modeling + DfAM checks, 3MF handoff, and fail-closed safety gates." width="432"></p>
+Start with a description, photos, dimensions or an existing mesh. Your agent uses the active printer profile to check the model and prepare a `.3mf` for your slicer. You can keep using `python scripts/u1` with your existing configuration.
+
+<p align="center"><img src="https://tizianocarpentieri.github.io/assets/anyprint-agent-how-it-works-en.gif" alt="Five steps from plain request to verified 3D print: discovery, hardware adaptation across Snapmaker U1, Bambu Lab, Prusa, Creality and Voron, CAD/AI modeling + DfAM checks, 3MF handoff, and fail-closed safety gates." width="432"></p>
 
 1. **Check PC & Printer (`u1 doctor` → `u1 discover` → `u1 init`)** — detects your GPU, CAD backends (`OpenSCAD`, `build123d`), CPU mesh/image verification tools, **Hyper3D Rodin MCP**, and local slicers, then configures `.u1/profile.json` for your exact bed size, nozzle diameter, toolheads/AMS, and autonomy level.
 2. **Choose the Best Path (`u1 route`)** — transparent capability check + detailed action plan before running anything heavy or paid:
@@ -99,16 +103,16 @@ If you want production-grade organic sculptures, characters, or photo-to-3D prin
 
 **Windows (PowerShell)**
 ```powershell
-git clone https://github.com/TizianoCarpentieri/snapmaker_AI_Agent.git
-cd snapmaker_AI_Agent
+git clone https://github.com/TizianoCarpentieri/AnyPrint-Agent.git
+cd AnyPrint-Agent
 powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
 python scripts\u1 doctor
 ```
 
 **macOS / Linux**
 ```bash
-git clone https://github.com/TizianoCarpentieri/snapmaker_AI_Agent.git
-cd snapmaker_AI_Agent
+git clone https://github.com/TizianoCarpentieri/AnyPrint-Agent.git
+cd AnyPrint-Agent
 bash scripts/bootstrap.sh
 python3 scripts/u1 doctor
 ```
@@ -155,7 +159,7 @@ python scripts/u1 printer status|snapshot|upload|preflight|start ...
 ## Frequently Asked Questions (FAQ)
 
 **How do I connect my 3D printer to an AI agent (Claude Code, Cursor, Codex, Antigravity, Copilot)?**  
-Give your AI agent `https://github.com/TizianoCarpentieri/snapmaker_AI_Agent`. It runs the 1-command `uv` bootstrap, inspects your PC via `u1 doctor`, detects your slicer via `u1 discover`, and configures `.u1/profile.json`. Start immediately in Level 0 (`.3mf` for your slicer GUI, zero network setup) or opt into Klipper/Moonraker LAN control (Levels 1–2).
+Give your AI agent `https://github.com/TizianoCarpentieri/AnyPrint-Agent`. It runs the 1-command `uv` bootstrap, inspects your PC via `u1 doctor`, detects your slicer via `u1 discover`, and configures `.u1/profile.json`. Start immediately in Level 0 (`.3mf` for your slicer GUI, zero network setup) or opt into Klipper/Moonraker LAN control (Levels 1–2).
 
 **Can I create organic 3D printable sculptures from text or photos without an NVIDIA GPU?**  
 Yes. `u1 doctor` checks your PC upfront: if you don't have a 16–24 GB NVIDIA GPU (or when you want top 360° anatomical quality for characters and portraits), the agent guides you to connect **Hyper3D Rodin MCP** (`https://api.hyper3d.com/api/mcp`) or `@hyper3d/cli`, asks for your explicit approval on a detailed plan before spending credits, then runs all verification, flat-base/CAD fixes, DfAM checks, and `.3mf` packaging locally on CPU.

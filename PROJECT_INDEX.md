@@ -1,6 +1,6 @@
-# Entry Map — snapmaker_AI_Agent
+# Entry Map — AnyPrint Agent
 
-Quick map of `snapmaker_AI_Agent` (v0.2.0), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
+Quick map of `AnyPrint Agent` (v0.2.0), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
 
 ## Start here — Decision loop (ready vs. missing)
 

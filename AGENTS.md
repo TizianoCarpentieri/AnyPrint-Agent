@@ -1,6 +1,6 @@
-# AGENTS — snapmaker_AI_Agent
+# AGENTS — AnyPrint Agent
 
-This is the **single root instruction file** for `snapmaker_AI_Agent` — an open, harness-agnostic **Agent Toolkit** (works in Claude Code, Codex, Cursor, Antigravity, Copilot, Grok, and any agent with shell + local file access). No `.claude/`, `.cursor/`, or vendor-specific plugin folders are used.
+This is the **single root instruction file** for `AnyPrint Agent` — an open, harness-agnostic **Agent Toolkit** (works in Claude Code, Codex, Cursor, Antigravity, Copilot, Grok, and any agent with shell + local file access). No `.claude/`, `.cursor/`, or vendor-specific plugin folders are used.
 
 Before changing this repository or running workflows, read [PROJECT_INDEX.md](PROJECT_INDEX.md) and open only the source needed for the task. Extended technical rules (DfAM defaults, autonomy levels 0/1/2, safety limits, sculpture notes) live in [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md).
 
@@ -15,7 +15,7 @@ You are the installer, environment checker, and guide. The user may not know Pyt
 Follow this order on every new PC or new request:
 
 1. **Check core readiness first.**
-   - If the repo is not cloned yet, clone `https://github.com/TizianoCarpentieri/snapmaker_AI_Agent.git`.
+   - If the repo is not cloned yet, clone `https://github.com/TizianoCarpentieri/AnyPrint-Agent.git`.
    - If `.venv` does not exist yet, ask the user for approval before running bootstrap:
      - Lightweight core setup (Python 3.12 + CPU mesh/DfAM/handoff + slicer detection, **no** OpenSCAD or slicer download yet):
        - Windows: `powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1 --skip-apps`
