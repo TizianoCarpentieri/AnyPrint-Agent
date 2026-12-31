@@ -19,10 +19,12 @@ Richiesta (anche vaga)
         │ ok                                           │
         ▼                                              │
   inspecting-geometry  forma sbagliata? ───────────────┤
-        │  mostra le PNG e chiedi “ti sembra giusto?” │
+        │  esamina tutte le sette viste              │
         ▼                                              │
   validating-dfam      mesh/pareti/bbox fail? ─────────┘ outer loop (max 3)
         │ ok
+        ▼
+  approvazione visiva dopo preview e DfAM
         ▼
   u1 handoff  →  part.3mf (colori + estrusori reali) + card APRI_IN_*.md
         │
@@ -38,11 +40,13 @@ python scripts/u1 doctor
 ```
 
 Leggi `capabilities` in `u1 doctor` per verificare subito cosa supporta questo PC: **AI 3D locale** (GPU/VRAM), **CAD** (`OpenSCAD` / `build123d`) per creare o modificare geometrie, **pipeline di verifica/correzione immagini e mesh** (`preview`, `dfam`, `mesh`, `eval`, `mv-check`), **Hyper3D Rodin MCP / CLI** e **slicer installati**.
+Per il solo [confronto privato](../image-to-3d/SKILL.md#confronto-di-una-replica) usa direttamente `u1 compare-views`. Per il [pacchetto marketplace](../publishing-marketplace/SKILL.md) usa `u1 publish-pack` in una cartella separata. Nessuno dei due è un caso di `route`.
+
 Se `profile.configured` è `false`, esegui `configuring-printer` prima di progettare.
-Dopo il colloquio, esegui `python scripts/u1 route CASO` (aggiungendo `--views 3|4`, `--engine rodin-mcp|pixal3d-mv|direct3d|fal-meshy` e `--need-slice` se servono stime di tempo/grammi o Livello 1/2).
-- Se il PC non ha GPU locale adeguata — o se l'utente chiede una scultura/personaggio organico complesso — proponi onestamente [rodin-mcp](../rodin-mcp/SKILL.md) (guidando setup/login OAuth se manca e chiedendo sempre il consenso sul piano dettagliato prima di generare).
+Dopo il colloquio, esegui `python scripts/u1 route CASO` (aggiungendo `--views 3|4`, `--engine trellis2|pixal3d|pixal3d-mv|direct3d|rodin-mcp|fal-meshy` e `--need-slice` se servono stime di tempo/grammi o Livello 1/2).
+- Per ricostruire fotografie senza GPU locale adeguata o generare una scultura complessa proponi onestamente [rodin-mcp](../rodin-mcp/SKILL.md) (guidando setup/login OAuth se manca e chiedendo sempre il consenso sul piano dettagliato prima di generare).
 - Se `ready` è `true` e non ci sono `missing_actions` bloccanti → presenta il piano di azione all'utente e, dopo consenso, procedi.
-- Se `missing_actions` non è vuoto → esegui eventuali `dry_run_command`, spiega chiaramente all'utente cosa manca e quanto pesa il download (`approx_download`), **attendi conferma esplicita**, installa solo lo stretto necessario e riparti. Non scaricare mai app, slicer o modelli AI di nascosto.
+- Per le azioni bloccanti o necessarie alla specifica operazione → esegui eventuali `dry_run_command`, spiega chiaramente all'utente cosa manca e quanto pesa il download (`approx_download`), **attendi conferma esplicita**, installa solo lo stretto necessario e riparti. Non scaricare mai app, slicer o modelli AI di nascosto.
 
 ## Instradamento dopo il colloquio
 
@@ -50,11 +54,11 @@ Dopo il colloquio, esegui `python scripts/u1 route CASO` (aggiungendo `--views 3
 | --- | --- | --- | --- |
 | Funzione, quote o accoppiamenti | [compiling-cad](../compiling-cad/SKILL.md) | `u1 route cad` → `u1 compile` | core + OpenSCAD o `cad` |
 | Modifica STL, OBJ, 3MF | [editing-mesh](../editing-mesh/SKILL.md) | `u1 route mesh` → `u1 mesh` | core, `mesh-edit` per voxel |
-| Oggetto organico da 1 o 3–4 foto (locale o fal) | [image-to-3d](../image-to-3d/SKILL.md) | `u1 route photo --views N` → `u1 photo` | `ai3d-local` o `ai3d-cloud` con consenso |
-| Scultura / personaggio ad alta qualità via Hyper3D Rodin MCP | [rodin-mcp](../rodin-mcp/SKILL.md) | `u1 route photo|organic --engine rodin-mcp` | MCP `https://api.hyper3d.com/api/mcp` (OAuth) o `@hyper3d/cli` |
+| Oggetto organico da 1 o 3–4 foto (locale o fal) | [image-to-3d](../image-to-3d/SKILL.md) | `u1 route photo --views N --engine MOTORE` → `u1 photo` con lo stesso motore | `ai3d-local` o `ai3d-cloud` con consenso |
+| Scultura / personaggio ad alta qualità via Hyper3D Rodin MCP | [rodin-mcp](../rodin-mcp/SKILL.md) | `u1 route photo\|organic --engine rodin-mcp` | MCP `https://api.hyper3d.com/api/mcp` (OAuth) o `@hyper3d/cli` |
 | Scultura o arredo da un'idea | [creating-organic](../creating-organic/SKILL.md) | `u1 route organic` → `u1 concept` → approvazione immagine → `u1 photo --concept` o Rodin MCP | strumento immagini + pack foto o Rodin MCP |
 
-Controlla `ready` e `missing_actions`. Se manca qualcosa, esegui prima eventuali `dry_run_command` e chiedi consenso esplicito all'utente prima di lanciare il comando in `missing_actions` (dopo aver verificato i [requisiti](../../docs/REQUIREMENTS.md)). Il percorso foto include le anteprime e il controllo DfAM. Non ripetere una generazione a pagamento durante i tentativi di correzione. Per le misure di precisione mantieni il CAD anche se l'utente fornisce una foto di riferimento.
+Controlla `ready` e `missing_actions`. Per le funzioni mancanti necessarie esegui prima eventuali `dry_run_command` e chiedi consenso esplicito all'utente prima di lanciare il comando in `missing_actions` (dopo aver verificato i [requisiti](../../docs/REQUIREMENTS.md)). Il percorso foto include le anteprime e il controllo DfAM. Non ripetere una generazione a pagamento durante i tentativi di correzione. Per le misure di precisione mantieni il CAD anche se l'utente fornisce una foto di riferimento.
 
 ## Discovery del pezzo (non saltarla)
 
@@ -84,7 +88,7 @@ Leggi `decorative_strategy` nel rapporto DfAM. Verifica prima silhouette, piani 
 ```bash
 python scripts/u1 doctor
 python scripts/u1 compile models/<nome>/part.scad -o models/<nome>/part.stl
-python scripts/u1 preview models/<nome>/part.stl -d models/<nome>/preview
+python scripts/u1 preview models/<nome>/part.stl -d models/<nome>/preview --views iso,front,rear,right,left,top,bottom
 python scripts/u1 dfam models/<nome>/part.stl
 # Monocolore:
 python scripts/u1 handoff models/<nome>/part.stl -d models/<nome> --tool T0 --material PLA

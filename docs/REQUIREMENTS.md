@@ -13,7 +13,7 @@ Nessuna cartella per-vendor (`.claude/`, `.cursor/`, `.grok/`):
 | `AGENTS.md` | Unico file agente nella radice: gate prontezza/conferma e regole universali |
 | `docs/KNOWLEDGE.md` + `printers/<id>.md` | Manuale operativo universale + scheda hardware della stampante attiva |
 | `.u1/profile.json` *(locale, gitignored)* | Profilo stampante attivo (volume, ugello, estrusori, slicer, backend, autonomia 0/1/2) |
-| `skills/<nome>/SKILL.md` | 14 procedure universali (incluse `rodin-mcp` e `blender-mcp`) |
+| `skills/<nome>/SKILL.md` | [Procedure universali](../skills/README.md), incluse `rodin-mcp`, `blender-mcp` e `publishing-marketplace` |
 | `python scripts/u1 …` | CLI deterministico JSON (funziona anche senza MCP) |
 
 ---
@@ -27,6 +27,8 @@ Nessuna cartella per-vendor (`.claude/`, `.cursor/`, `.grok/`):
 | **mesh_edit** / **mesh_voxel** | Trimesh e Manifold / anche scikit-image per voxel | Modifiche CPU / remesh |
 | **blender** / **blender_mcp** | Blender 5.1+ (consigliata **5.2 LTS**, `~387 MB`) + estensione ufficiale [Blender Lab MCP](https://www.blender.org/lab/mcp-server/) e client MCP configurato | Opt-in per ritocchi chirurgici, basamenti analitici e tagli/incastri |
 | **ai3d_local** / **ai3d_local_multiview** | NVIDIA, CLI e pesi di forma, supporto `--view` per più viste | Solo inferenza locale |
+| **ai3d_local_pixal3d** / **ai3d_local_direct3d** | Runtime locale con `--model`, NVIDIA e pesi GGUF del motore scelto | Pixal3D singolo / Direct3D-V3 |
+| **ai3d_local_pixal3d_mv** | Ambiente PyTorch CUDA separato e pesi multivista. `camera_estimator_mapanything` serve se si richiede la stima delle camere | Pixal3D MV con 3–4 viste |
 | **ai3d_rodin_mcp** | Server MCP Hyper3D Rodin (`https://api.hyper3d.com/api/mcp`, OAuth) o `@hyper3d/cli` | Opt-in consigliato per organico / PC senza GPU |
 | **ai3d_cloud** | Pacchetti separati e chiave fal configurata | Solo con consenso e fatturazione |
 | **slicer_gui** | Almeno uno slicer rilevato (Snapmaker Orca / OrcaSlicer / Bambu Studio / PrusaSlicer / Cura) | No (puoi comunque esportare `.3mf` e spostarlo) |
@@ -34,6 +36,11 @@ Nessuna cartella per-vendor (`.claude/`, `.cursor/`, `.grok/`):
 | **printer** | Backend `moonraker-u1` o `moonraker-generic` + host configurato | Solo per Livello 1 / 2 |
 
 ---
+
+### Ispezione e generazione
+
+- [`u1 compare-views`](../skills/image-to-3d/SKILL.md#confronto-di-una-replica) usa il core e il modello HTML incluso nel pacchetto. Nessuna inferenza, connessione o installazione di slicer. WebGL 2 serve solo per aprire uno STL binario. Il rapporto privato contiene le immagini anche senza metadati.
+- `setup-pack ai3d-local` installa i pesi di TRELLIS.2. `--multiview` compila il binario con `--view`. Per Pixal3D o Direct3D controlla `ai3d.local.pixal3d_missing_weights` o `ai3d.local.direct3d_missing_weights` e il supporto di `--model` in `u1 doctor`. Per il multivista nativo controlla `ai3d.pixal3d_mv` (ambiente, moduli e pesi). Verifica fonti, licenze e consenso prima di acquisire i componenti mancanti. Ripeti `doctor` e `route` con lo stesso motore e numero di viste.
 
 ## 2. Software e Bootstrap
 
@@ -118,7 +125,7 @@ python scripts/u1 route photo --views 4
 python scripts/u1 photo front.png right.png back.png left.png --height-mm 140 --keep-parts -d models/scultura
 ```
 
-Le viste sono ordinate a 0°, 90°, 180°, 270°. Per tre viste ometti l'ultima. Controlla i corpi con `mesh inspect` e separa quelli intenzionali con `mesh split`. Ogni esecuzione usa una directory dedicata per proteggere i risultati precedenti.
+Per questo adattatore TRELLIS.2 le viste sono ordinate a 0°, 90°, 180°, 270°. Per tre viste ometti l'ultima. Controlla i corpi con `mesh inspect` e separa quelli intenzionali con `mesh split`. Ogni esecuzione usa una directory dedicata per proteggere i risultati precedenti.
 
 ### Cloud facoltativo e licenze
 

@@ -53,7 +53,8 @@ Start with a description, photos, dimensions or an existing mesh. Your agent use
 | **Brackets, enclosures, gears, mounts, precise tolerances** | `u1 route cad` · [compiling-cad](skills/compiling-cad/SKILL.md) | **OpenSCAD** (`.scad`) or **build123d** (`.py`) | Yes (CPU) |
 | **Edit, repair, cut, flatten base, or CAD-modify an STL / OBJ / 3MF / GLB** | `u1 route mesh` · [editing-mesh](skills/editing-mesh/SKILL.md) · [blender-mcp](skills/blender-mcp/SKILL.md) | `u1 mesh` (`trimesh` + `manifold3d`, lossless solidification, CAD booleans) + optional **Blender 5.2 LTS / Blender Lab MCP** for surgical fixes & keyed splits | Yes (CPU) |
 | **High-detail organic sculptures, characters, busts from idea or photos** | `u1 route photo\|organic --engine rodin-mcp` · [rodin-mcp](skills/rodin-mcp/SKILL.md) | **Hyper3D Rodin MCP** (`https://api.hyper3d.com/api/mcp`, OAuth) or `@hyper3d/cli` + local `u1` verification/CAD fixes | **Yes (any PC / Mac / Linux)** |
-| **100% local offline photo / multi-view → 3D** | `u1 route photo --engine pixal3d-mv\|pixal3d\|direct3d` · [image-to-3d](skills/image-to-3d/SKILL.md) | Local CUDA GPU (`Pixal3D`, `Pixal3D MV + MapAnything`, `Direct3D-V3`, `TRELLIS.2`) + `u1 mv-check` + `u1 eval` | Needs NVIDIA GPU (16–24 GB target) |
+| **Compare photos, reference images and a binary STL** | `u1 compare-views` · [private report guide](skills/image-to-3d/SKILL.md#confronto-di-una-replica) | Local HTML embeds the images. Keep it outside Git and publish packs. WebGL 2 for STL. | Yes |
+| **100% local offline photo / multi-view → 3D** | `u1 route photo --views 4 --engine pixal3d-mv` · [image-to-3d](skills/image-to-3d/SKILL.md) | Local CUDA GPU (`Pixal3D`, `Pixal3D MV + MapAnything`, `Direct3D-V3`, `TRELLIS.2`) + `u1 mv-check` + `u1 eval` | Needs NVIDIA GPU (16–24 GB target) |
 | **Original sculpture from words** | `u1 route organic` · [creating-organic](skills/creating-organic/SKILL.md) | `u1 concept` → approved 2D concept → **Rodin MCP** or local GPU | Yes (via Rodin MCP) |
 
 3. **Visual & Deterministic DfAM Gate (`u1 preview` + `u1 dfam`)** — renders 7 angles (including `bottom.png`), checks `watertight`, `bed_contact_area_mm2`, `min_wall_mm` per body, overhangs, and safe bed volume, and waits for your visual approval before packaging `part.3mf`.
@@ -156,6 +157,7 @@ python scripts/u1 profiles sync           # auto-flatten local slicer JSON profi
 python scripts/u1 slice models/part/part.3mf -d models/part/v1_safe --set layer_height=0.16 --set wall_loops=3
 python scripts/u1 slice models/part/part.3mf -d models/part/v2_bal  --set layer_height=0.16 --set wall_loops=2
 python scripts/u1 slice models/part/part.3mf -d models/part/v3_fast --set layer_height=0.20 --set wall_loops=2 --set sparse_infill_density=5%
+python scripts/u1 compare-views viste.json -o artifacts/confronto.html
 python scripts/u1 compare-slices models/part/v1_safe/*.gcode models/part/v2_bal/*.gcode models/part/v3_fast/*.gcode
 python scripts/u1 check-gcode models/part/v2_bal/plate_1.gcode
 python scripts/u1 printer status|snapshot|upload|preflight|start ...
@@ -165,7 +167,7 @@ python scripts/u1 printer status|snapshot|upload|preflight|start ...
 
 ## Field Status & Verification
 
-- **Automated verification:** Offline tests cover routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
+- **Automated verification:** The offline suite covers multi-printer isolation & switching, replica comparisons, marketplace packaging, routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
 - **Real hardware & GPU testing:** Windows RTX 3090 local GPU pipelines (`Pixal3D`, `Pixal3D MV + MapAnything Apache`, `Direct3D-V3`, `fuse-p2`), Hyper3D Rodin MCP `.3mf` handoffs, and real **Snapmaker Orca 2.4.2** CLI/GUI slicing (including automatic crash recovery when `--export-3mf` fails on Windows) are field-tested. Physical print validation across additional non-U1 printers remains ongoing.
 - **Repository map & docs:** [PROJECT_INDEX.md](PROJECT_INDEX.md) · [AGENTS.md](AGENTS.md) · [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) · [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [skills/README.md](skills/README.md).
 

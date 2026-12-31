@@ -15,6 +15,7 @@ def main(argv: list[str] | None = None) -> int:
             "  u1 setup-pack core|cad|mesh-edit|ai3d-local|ai3d-cloud [--dry-run]\n"
             "  u1 concept DESCRIPTION    prepare a printable sculpture brief for an image generator\n"
             "  u1 photo FRONT [RIGHT BACK [LEFT]] -d DIR --height-mm H [--dry-run]\n"
+            "  u1 compare-views MAP.json -o REPORT.html   offline photo, reference and binary STL comparison\n"
             "  u1 mesh inspect|repair|scale|cut|boolean|voxel|split ...\n"
             "  u1 discover               detect slicers, presets, and local setup (read-only)\n"
             "  u1 init --preset ID [--key KEY ...] configure active printer profile (.u1/profile.json)\n"
@@ -49,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
         return m(rest)
     if cmd in {"photo", "image-to-3d"}:
         from u1tools.photo import main as m
+        return m(rest)
+    if cmd == "compare-views":
+        from u1tools.compare_views import main as m
         return m(rest)
     if cmd == "mesh":
         from u1tools.mesh import main as m

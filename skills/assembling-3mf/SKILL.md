@@ -7,7 +7,7 @@ description: Use when packing one or more bodies into a 3MF Core compliant packa
 
 Genera file `.3mf` conformi allo standard **3MF Core** (ID risorsa univoci, colori `#RRGGBB`) arricchiti con `Metadata/model_settings.config` per l'assegnazione automatica degli estrusori in **Snapmaker Orca, OrcaSlicer, Bambu Studio e PrusaSlicer**.
 
-Il numero massimo di filamenti distinti viene letto automaticamente da `.u1/profile.json` (`extruders`: 4 su Snapmaker U1, 1 su stampanti mono-estrusore, ecc.). Più corpi separati possono condividere lo stesso estrusore (es. scatola + coperchio su `T0`).
+Il numero massimo di filamenti fisici distinti viene letto automaticamente da `.u1/profile.json` (`extruders`: 4 su Snapmaker U1, 1 su stampanti mono-estrusore, ecc.). Più corpi separati possono condividere lo stesso estrusore (es. scatola + coperchio su `T0`, Toolhead 1 sulla U1).
 
 ## Handoff monocolore
 
@@ -46,6 +46,10 @@ python scripts/u1 handoff -d models/<nome> \
 ```bash
 python scripts/u1 assemble models/<nome>/toolmap.json -o models/<nome>/part.3mf
 ```
+
+## 3MF già dipinti con Color Mixing
+
+Conserva il progetto originale. Un handoff per corpi non garantisce di preservare la pittura per triangolo. Prima di consegnare un modello dipinto, segui i [controlli per Color Mixing](../../docs/KNOWLEDGE.md#3mf-dipinti-e-color-mixing). Conta separatamente le bobine fisiche e le miscele virtuali. Gli ID delle miscele non sono testine aggiuntive. Se manca lo slicer, allega la tabella delle ricette e indica che l'importazione e il primo strato restano da verificare.
 
 ## Dopo l'handoff
 
