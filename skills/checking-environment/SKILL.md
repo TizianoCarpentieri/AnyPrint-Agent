@@ -16,7 +16,7 @@ python scripts/u1 doctor
 ```
 
 - `ok` indica il core. Controlla `tiers` e `u1 route cad|organic|photo|mesh [--views N] [--need-slice]` per la singola attività. `ready` indica le dipendenze disponibili, non la riuscita di una generazione.
-- **Gate prima di ogni download:** se `missing_actions` non è vuoto (OpenSCAD, Snapmaker Orca / OrcaSlicer, `build123d`, `mesh-edit`, pesi `ai3d-local` ~11,1 GB, `ai3d-cloud`, `u1 profiles sync`), esegui prima eventuali `dry_run_command`, informa l'utente in parole semplici su cosa manca e sul peso approssimativo, e **attendi consenso esplicito** prima di installare. Installa solo ciò che serve per la richiesta attuale.
+- **Gate prima di ogni download:** per le azioni di `missing_actions` bloccanti o necessarie alla funzione richiesta (OpenSCAD, Snapmaker Orca / OrcaSlicer, `build123d`, `mesh-edit`, pesi `ai3d-local` ~11,1 GB, `ai3d-cloud`, `u1 profiles sync`), esegui prima eventuali `dry_run_command`, informa l'utente in parole semplici su cosa manca e sul peso approssimativo, e **attendi consenso esplicito** prima di installare. Installa solo ciò che serve per la richiesta attuale.
 - `profile.configured: false` → esegui `skills/configuring-printer/SKILL.md` (`u1 discover` → `u1 init`).
 - `errors` non vuoto → **non** generare geometria. Mostra gli errori e indica il bootstrap corretto per l'OS.
 - `warnings` (slicer assente, profili non ancora flattened, host stampante vuoto) → il loop CAD resta pienamente operativo.
@@ -29,6 +29,7 @@ python scripts/u1 doctor
 | `openscad.ok` / `build123d` | Necessario il primo per SCAD, il secondo per Python CAD. `ok_for_build123d` controlla solo la versione Python. |
 | `mesh_edit` / `mesh_voxel` | Operazioni CPU di base e remesh opzionale con `u1 setup-pack mesh-edit`. `blender` è solo informativo. |
 | `nvidia.devices` / `cuda_toolkit` | GPU, VRAM in MiB e driver da nvidia-smi. nvcc è un controllo separato. |
+| `ai3d_local_pixal3d` / `ai3d_local_direct3d` / `ai3d_local_pixal3d_mv` | Verifica [runtime e pesi specifici](../../docs/REQUIREMENTS.md#ispezione-e-generazione). Il pack TRELLIS.2 non li installa. |
 | `ai3d_local` / `ai3d_local_multiview` | CLI eseguibile, pesi presenti, GPU, più il flag `--view` per 3–4 immagini. Per le dipendenze mancanti usa `u1 setup-pack ai3d-local --dry-run` con eventuale `--multiview`. |
 | `ai3d_cloud` | Pacchetti isolati e chiave presente. Nessuna verifica remota, di credito o di costo. Chiedi consenso prima di inviare foto. |
 

@@ -152,9 +152,8 @@ def _collect_missing_actions(
                     "pixal3d_weights",
                     "Local Pixal3D GGUF weights + --model runtime",
                     "Pixal3D requires a trellis-cli build supporting --model and the 4 Pixal3D GGUF weights (~8.24 GB).",
-                    "python scripts/u1 setup-pack ai3d-local --multiview",
+                    None,
                     "~8.24 GB Pixal3D weights (+ shared TRELLIS decoders)",
-                    dry_run_command="python scripts/u1 setup-pack ai3d-local --multiview --dry-run",
                 ))
         elif engine == "pixal3d-mv":
             if views < 2:
@@ -189,9 +188,8 @@ def _collect_missing_actions(
                     "direct3d_weights",
                     "Local Direct3D-V3 GGUF weights + --model runtime",
                     "Direct3D-V3 requires a trellis-cli build supporting --model and the 4 Direct3D-V3 GGUF weights (~10.8 GB).",
-                    "python scripts/u1 setup-pack ai3d-local --multiview",
+                    None,
                     "~10.8 GB Direct3D-V3 weights (+ shared BiRefNet)",
-                    dry_run_command="python scripts/u1 setup-pack ai3d-local --multiview --dry-run",
                 ))
         else:
             if not tiers.get(tier, False):
@@ -302,8 +300,13 @@ def route(
             commands = ["concept", "approve 2D image", "photo"] if case == "organic" else ["photo"]
     if pack == "rodin-mcp":
         setup = "Configure Hyper3D Rodin MCP (https://api.hyper3d.com/api/mcp) or @hyper3d/cli — see skills/rodin-mcp/SKILL.md"
+    elif tier == "ai3d_local_pixal3d_mv":
+        setup = "Check ai3d.pixal3d_mv in u1 doctor for the separate PyTorch runtime and weights (docs/REQUIREMENTS.md)"
+    elif tier in {"ai3d_local_pixal3d", "ai3d_local_direct3d"}:
+        # The managed pack installs only TRELLIS.2 weights, even with --multiview.
+        setup = f"Check trellis-cli --model support and ai3d.local.{engine}_missing_weights in u1 doctor (docs/REQUIREMENTS.md)"
     else:
-        setup = f"u1 setup-pack {pack}" + (" --multiview" if tier in {"ai3d_local_multiview", "ai3d_local_pixal3d", "ai3d_local_direct3d"} else "")
+        setup = f"u1 setup-pack {pack}" + (" --multiview" if tier == "ai3d_local_multiview" else "")
     core_ok = bool(tiers.get("core", True))
     workflow_ready = (
         bool(tiers.get(tier, False))

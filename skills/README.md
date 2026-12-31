@@ -22,6 +22,7 @@ Nessuna copia per-vendor: un solo albero, versionato con la repo.
 | `checking-environment/` | clone fresco, doctor rosso, binari mancanti | `python scripts/u1 doctor` |
 | `u1-pipeline/` | qualsiasi pezzo stampabile (orchestra le altre) | (end-to-end) |
 | `compiling-cad/` | codice SCAD/Python → mesh | `python scripts/u1 compile` |
+| [image-to-3d](image-to-3d/SKILL.md) | confronto privato di foto, riferimenti e STL, solo core | `python scripts/u1 compare-views viste.json -o artifacts/confronto.html` |
 | `inspecting-geometry/` | preview PNG / vision | `python scripts/u1 preview` |
 | `validating-dfam/` | manifold, piatto, sbalzi, appoggio, pareti deterministiche | `python scripts/u1 dfam` |
 | `assembling-3mf/` | 3MF Core compliant + `model_settings.config` + handoff multi-parte | `python scripts/u1 assemble` / `u1 handoff` / `u1 open` |
