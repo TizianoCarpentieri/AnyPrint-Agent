@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-stampante-u1"
-version = "0.2.0"
-description = "Universal 3D printing AI agent toolchain (Snapmaker U1, Klipper/Moonraker, Slicer-First FDM): discovery, CAD, DfAM, 3MF, validated slicing, safety-gated printing."
+version = "0.3.0"
+description = "AnyPrint Agent — Universal 3D printing AI agent toolkit (Snapmaker U1, Klipper/Moonraker, Slicer-First FDM): multi-printer library, CAD, AI 3D, DfAM, 3MF, validated slicing, safety-gated printing."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

@@ -85,3 +85,17 @@ def test_cli_end_to_end_fdm_slicer_first_flow(tmp_path):
     rc, chk = _run_cli(["check-gcode", str(gcode)], env)
     assert rc == 0 and chk["ok"] is True
     assert "15 min" in chk["summary_it"]
+
+
+def test_version_consistent_across_pyproject_package_and_index():
+    import tomllib
+
+    sys.path.insert(0, str(ROOT / "src"))
+    import u1tools
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    ver = pyproject["project"]["version"]
+    assert ver == u1tools.__version__
+    assert f"(v{ver})" in (ROOT / "PROJECT_INDEX.md").read_text(encoding="utf-8")
+    assert pyproject["project"]["name"] == "agent-stampante-u1"
+

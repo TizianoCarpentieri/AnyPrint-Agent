@@ -2,7 +2,7 @@
 
 **Any idea. Any printer. One AI agent.**
 
-An open, harness-agnostic AI agent toolkit that learns your printers, understands your materials, and turns your ideas into print-ready 3D models.
+AnyPrint Agent, formerly known as snapmaker_AI_Agent, is an open-source AI toolkit for 3D printing created by Tiziano Carpentieri. It is harness-agnostic, learns your printers, understands your materials, and turns your ideas into print-ready 3D models.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%20(via%20uv)-3776AB.svg)](#manual-1-command-install-optional)
@@ -13,7 +13,7 @@ An open, harness-agnostic AI agent toolkit that learns your printers, understand
 
 <p align="center"><img src="https://tizianocarpentieri.github.io/assets/anyprint-agent-hero.gif" alt="AI Agent for 3D Printing: parametric CAD wireframe deposited layer by layer onto a 3D print bed with automated DfAM laser inspection and multi-color 3MF export." width="760"></p>
 
-Created by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [Website](https://tizianocarpentieri.github.io/anyprint-agent/) · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/) · [MIT License](LICENSE) · [Entry Map](PROJECT_INDEX.md)
+Created by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [Website](https://tizianocarpentieri.github.io/anyprint-agent/) · [Changelog](CHANGELOG.md) · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/) · [MIT License](LICENSE) · [Entry Map](PROJECT_INDEX.md)
 
 ---
 
@@ -171,7 +171,7 @@ python scripts/u1 printer status|snapshot|upload|preflight|start ...
 
 - **Automated verification:** The offline suite covers multi-printer isolation & switching, replica comparisons, marketplace packaging, routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
 - **Real hardware & GPU testing:** Windows RTX 3090 local GPU pipelines (`Pixal3D`, `Pixal3D MV + MapAnything Apache`, `Direct3D-V3`, `fuse-p2`), Hyper3D Rodin MCP `.3mf` handoffs, and real **Snapmaker Orca 2.4.2** CLI/GUI slicing (including automatic crash recovery when `--export-3mf` fails on Windows) are field-tested. Physical print validation across additional non-U1 printers remains ongoing.
-- **Repository map & docs:** [PROJECT_INDEX.md](PROJECT_INDEX.md) · [AGENTS.md](AGENTS.md) · [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) · [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [skills/README.md](skills/README.md).
+- **Repository map & docs:** [PROJECT_INDEX.md](PROJECT_INDEX.md) · [CHANGELOG.md](CHANGELOG.md) · [AGENTS.md](AGENTS.md) · [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) · [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) · [skills/README.md](skills/README.md).
 
 ---
 

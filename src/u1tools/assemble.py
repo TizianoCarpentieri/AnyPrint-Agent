@@ -199,7 +199,7 @@ def assemble(
 <model unit="millimeter" xml:lang="en-US"
   xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
   xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">
-  <metadata name="Application">AgentStampante3D</metadata>
+  <metadata name="Application">AnyPrint Agent</metadata>
   <metadata name="Title">{escape(str(spec.get("title") or toolmap_path.stem))}</metadata>
   <resources>
     <basematerials id="1">

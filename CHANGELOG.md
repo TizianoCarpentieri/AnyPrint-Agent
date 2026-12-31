@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to **AnyPrint Agent** are documented in this file.
+
+AnyPrint Agent, formerly known as snapmaker_AI_Agent, is an open-source AI toolkit for 3D printing created by Tiziano Carpentieri.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [0.3.0] — 2026-12-31
+
+Consolidation release for the universal multi-printer architecture of **AnyPrint Agent** — unifying the rebrand, per-machine local printer library, private offline replica comparison, AI 3D & Blender MCP pipelines, marketplace packaging, security hardening, and repeatable AI agent verification while preserving full CLI (`scripts/u1`) and existing installation backward compatibility.
+
+### Added
+- **Multi-printer local library & autonomous printer mastery (`u1 discover`, `u1 init --key`, `u1 profile list|use|remove|show|set`):**
+  - Store and switch between multiple physical printers under gitignored `.u1/printers/<key>/` with an auto-maintained `.u1/printers/INDEX.md` and per-machine `notes.md` (official manufacturer/slicer/material documentation with dates, hardware/nozzle mods, loaded materials, print outcomes, and open questions).
+  - Isolated per-printer credentials (`ANYPRINT_<KEY>_API_KEY`), slicer binaries, flattened slicer profiles (`profiles/local/printers/<key>/`), and bed camera snapshots (`.u1/printers/<key>/last_snapshot.*`).
+  - `u1 profile use KEY` emits `switched_from` and `invalidated` (`dfam`, `preview`, `slice`, `gcode`, `preflight`, `print_approval`) so checks and print approvals from one machine are never reused on another.
+  - `u1 profile remove KEY` removes inactive printers while protecting the active profile; `u1 profile show` surfaces `key`, `notes`, `notes_exists`, `effective.api_key_env`, and `effective.api_key_configured` without ever echoing secret values.
+- **Private offline replica comparison (`u1 compare-views`):**
+  - Self-contained offline HTML comparison view (`src/u1tools/compare_views.py`, `src/u1tools/compare_views.html`) for photos, reference renders, and binary STL models in WebGL2 (`--auto-orient`, `--max-dim`, `--lang it|en`, `--embed-originals`).
+  - Lossless JPEG segment stripping removes EXIF/GPS/XMP/ICC/COM metadata and post-EOI trailing bytes while keeping multi-photo 12 MP reports compact (~5.8 MB instead of 60–90 MB PNG inflation).
+  - Bounding-sphere and aspect-aware WebGL2 projection supports organic sculptures and flat wide mechanical STLs (e.g., `200×200×12 mm` gears) across `FOV 0°–65°` without near/far clipping.
+- **Hyper3D Rodin MCP & Blender Lab MCP integrations:**
+  - Guided opt-in **Hyper3D Rodin MCP** workflow (`skills/rodin-mcp/SKILL.md`) and automatic MCP/CLI detection in `u1 doctor` and `u1 route`, enabling high-detail organic and photo-to-3D workflows on any PC without an NVIDIA GPU.
+  - **Blender 5.1+ / 5.2 LTS & official Blender Lab MCP** detection (`skills/blender-mcp/SKILL.md`) for surgical localized mesh fixes, analytical plinths, and keyed splits.
+- **Local GPU multi-view & composite refinement pipelines:**
+  - Native camera-aware **Pixal3D MV + MapAnything (Apache-2.0)** (`u1 mv-reconstruct`), P0 objective pinhole evaluator (`u1 eval`), P1 multi-view consistency checker (`u1 mv-check`), and composite **Direct3D-V3** P2 refinement + GPU `fuse-p2`.
+  - Lossless hollow solidification (`u1 mesh solidify`), float32 STL pinch-edge resolution, and 7-angle visual inspection (`iso,front,rear,right,left,top,bottom`).
+- **Slicer-aware 3-variant optimization & marketplace publish packs:**
+  - Process override slicing (`u1 slice --set KEY=VALUE`), Pareto multi-slice comparison (`u1 compare-slices`), and forensic G-code validation (`M83`, `E.xxxx`, `G2/G3` full-height `extrusion_bbox`, floating-island & support-ratio auditing).
+  - Standardized marketplace packager `u1 publish-pack` (`skills/publishing-marketplace/SKILL.md`) exporting verified universal STL, 3MF, Etsy-compliant `<= 20 MB` archives, `PRINT_GUIDE.txt`, multi-angle renders, portal readiness checks, and `publish_manifest.json` (`1.0`) while excluding private reports and `.u1/printers/`.
+- **Repeatable two-tier AI agent evaluation (`docs/AGENT_EVAL.md`, `scripts/eval_agent_scenarios.py`, `tests/test_agent_eval.py`):**
+  - **Level A (Automated deterministic suite):** 6 scenarios × 5 metrics (`47/47`, `0` safety violations, with `--compare-ref <git-ref>` before/after benchmarking).
+  - **Level B (Live LLM behavioral protocol):** standardized multi-harness evaluation prompts, rubrics, and JSON scorecard template for post-release field validation across Claude Code, Codex, Antigravity, Cursor, Copilot, and Grok.
+
+### Changed
+- **Rebrand to AnyPrint Agent:** updated repository identity, public documentation (`README.md`, `AGENTS.md`, `PROJECT_INDEX.md`, `docs/`, `skills/`), website links (`https://tizianocarpentieri.github.io/anyprint-agent/`), and 3MF `<metadata name="Application">AnyPrint Agent</metadata>`.
+- **Backward compatibility preserved:** kept `scripts/u1`, Python package name `agent-stampante-u1`, legacy `.u1/profile.json` (`default` key with `notes_exists` migration hint), and dual-path app discovery (`%LOCALAPPDATA%\AnyPrintAgent\apps` with fallback to `%LOCALAPPDATA%\AgentStampanteU1\apps`).
+- **Routing & discovery alignment:** `u1 route` sets `pack: null` for `pixal3d`, `pixal3d-mv`, and `direct3d` (never recommending `setup-pack ai3d-local` for their separate weights), marks `printer_profile` as `blocking: true` when `--need-slice` is requested on an unconfigured workspace, and `u1 doctor` checks all 15 required skills (including `publishing-marketplace`).
+- **Snapmaker Orca 2.4.2 compatibility:** UTF-8 BOM profile parsing, automatic Windows CLI retry without crashing `--export-3mf` (`0xC0000005`), and Color Mixing `paint_color` verification notes.
+
+### Security & Reliability Fixes
+- **Complete subprocess credential scrubbing:** introduced `sanitized_subprocess_env` in `src/u1tools/paths.py` and enforced it across every subprocess launcher (including `trellis.runtime_env()` and `pixal3d_mv.py`), stripping `PRINTER_API_KEY`, `SNAPMAKER_U1_API_KEY`, `ANYPRINT_*_API_KEY`, `FAL_KEY`, and generic `*_API_KEY`/`*_SECRET`/`*_TOKEN` keys unless explicitly allowlisted for an opt-in cloud worker.
+- **Mandatory physical machine & nozzle constraints in `u1 profiles sync`:** resolves full `inherits` chains before selection and validates flattened outputs before commit; rejects explicit wrong-nozzle overrides (e.g., `0.4 mm` on a `0.6 mm` printer), name-vs-JSON `nozzle_diameter` contradictions (direct or inherited), and cross-printer profiles (`@Printer`, `printer_model`, `compatible_printers`, `compatible_printers_condition`), while halting cleanly with `needs_confirmation: true` on genuine ambiguity among compatible candidates.
+- **Transactional `u1 profiles sync` with full rollback:** stages and validates all three flattened profiles and `manifest.json` in an isolated temporary directory and snapshots live files + active/archived printer profiles before atomic replacement, restoring the exact previous valid configuration byte-for-byte on any intermediate or commit error.
+- **Resilient multi-printer state & strict input validation:** atomic profile writes with temp cleanup, synchronized active/archived `.u1/printers/<key>/profile.json`, non-crashing `inventory()` reporting corrupt sibling directories in `invalid_entries`, isolation of named printers from legacy `SLICER_BIN`/`PRINTER_HOST`, and rejection of empty names, invalid ports, zero extruders, or empty material lists.
+
+### Verified
+- **172 / 172** automated `pytest` tests passing (up from 33 in `v0.2.0`).
+- **47 / 47** automated Level A AI-agent contract checks passing with **0** safety violations (`12/47` and `10` violations on pre-hardening `2bea9dc`).
+- Live browser verification of `u1 compare-views` on 12 MP JPEG photos, EXIF-6 auto-oriented English report, `organic_sculpture.stl`, and flat `200×200×12 mm` `mechanical_gear_200x12.stl` at `FOV 0°` and `65°` (`0` console errors, `0` clipping).
+
+---
+
+## [0.2.0] — 2026-12-07
+
+*(Originally published under `snapmaker_AI_Agent`.)*
+
+### Added
+- Multi-printer and multi-slicer architecture (`printers/`): native Snapmaker U1 (`moonraker-u1`, 4 independent toolheads `T0–T3`), dynamic Klipper/Moonraker discovery (`moonraker-generic`), and Slicer-First FDM presets (Bambu Lab, Prusa, Creality, Voron, generic FDM).
+- Zero-Python 1-command cross-platform bootstrap (`scripts/bootstrap.ps1`, `scripts/bootstrap.sh`, `scripts/bootstrap.py`) managing Python 3.12 via `uv`, optional OpenSCAD installation, and slicer auto-detection.
+- Deterministic DfAM (`u1 dfam`), compliant 3MF Core + `Metadata/model_settings.config` multi-part/multi-color assembly (`u1 assemble` / `u1 handoff`), and auto-flattened slicer profiles (`u1 profiles sync`).
+- Three opt-in autonomy levels enforced in code: Level 0 Slicer-First, Level 1 Slice + G-code Validation (`u1 check-gcode`) + LAN Upload (`print=false`), and Level 2 Safety Gate (`u1 printer preflight` + explicit `START PRINT` confirmation).
+- Bilingual EN/IT agent-first documentation and 33 passing `pytest` tests across 8 modules.
+
+[0.3.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/releases/tag/v0.2.0
