@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from u1tools.iojson import emit
-from u1tools.paths import detect_slicers, load_dotenv, repo_root, upsert_env
+from u1tools.paths import detect_slicers, detect_slicers_for_profile, load_dotenv, repo_root, upsert_env
 from u1tools.profile import PrinterProfile, load_profile, save_profile
 
 
@@ -21,6 +21,55 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
         else:
             out[k] = copy.deepcopy(v)
     return out
+
+
+def _extract_json_nozzles(data: dict[str, Any]) -> list[float]:
+    raw = data.get("nozzle_diameter")
+    if raw is None:
+        return []
+    items = raw if isinstance(raw, list) else [raw]
+    out: list[float] = []
+    for item in items:
+        try:
+            val = float(str(item).strip().lower().replace("mm", ""))
+            if 0.05 <= val <= 3.0:
+                out.append(val)
+        except ValueError:
+            continue
+    return out
+
+
+_MACHINE_NOZZLE_RE = re.compile(
+    r"(?<![0-9.])(0\.[1-9][0-9]?|1\.[0-2])(?:\s*mm)?(?:\s*nozzle)?(?![0-9.])",
+    re.IGNORECASE,
+)
+_EXPLICIT_NOZZLE_RE = re.compile(
+    r"(?<![0-9.])(0\.[1-9][0-9]?|1\.[0-2])(?:\s*mm)?\s*nozzle\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_name_nozzles(name: str, ptype: str) -> list[float]:
+    pattern = _MACHINE_NOZZLE_RE if ptype == "machine" else _EXPLICIT_NOZZLE_RE
+    vals: list[float] = []
+    for m in pattern.finditer(name):
+        try:
+            vals.append(float(m.group(1)))
+        except ValueError:
+            continue
+    return vals
+
+
+def _nozzle_status(entry: dict[str, Any], target_nozzle: float) -> tuple[bool, bool]:
+    """Return (matched_target, conflicted_with_target) using JSON nozzle_diameter and name."""
+    stated = list(entry.get("nozzle_diameters") or []) + _extract_name_nozzles(
+        str(entry.get("name") or ""), str(entry.get("type") or "")
+    )
+    if not stated:
+        return False, False
+    if any(abs(v - target_nozzle) <= 0.015 for v in stated):
+        return True, False
+    return False, True
 
 
 def _slugify(text: str) -> str:
@@ -59,6 +108,7 @@ def index_profile_dirs(dirs: list[Path]) -> dict[str, Any]:
                     "type": ptype,
                     "instantiation": str(data.get("instantiation", "")).lower() == "true",
                     "inherits": data.get("inherits"),
+                    "nozzle_diameters": _extract_json_nozzles(data),
                     "path": str(json_path),
                 }
             )
@@ -181,7 +231,7 @@ def flatten_to_file(
 
 
 def _default_search_dirs(profile: PrinterProfile) -> list[Path]:
-    slicers = detect_slicers()
+    slicers = detect_slicers_for_profile(profile.key, detector=detect_slicers)
     dirs: list[Path] = []
     preferred = str(profile.slicer.get("type") or "")
     ordered = [preferred] if profile.key else [preferred, *[k for k in slicers if k != preferred]]
@@ -198,32 +248,79 @@ def _default_search_dirs(profile: PrinterProfile) -> list[Path]:
 _SPECIALTY_FILAMENT_TOKENS = ("-cf", "-gf", "support", "glow", "wood", "marble", "silk")
 
 
-def _score_match(entry: dict[str, Any], queries: list[str]) -> int:
-    name_low = entry["name"].lower()
-    queries_low = " ".join(q.lower() for q in queries if q)
-    score = 0
-    if entry.get("instantiation"):
-        score += 10
-    for q in queries:
-        if q and q.lower() in name_low:
-            score += 20
-    if entry.get("type") == "filament":
-        for tok in _SPECIALTY_FILAMENT_TOKENS:
-            if tok in name_low and tok not in queries_low:
-                score -= 15
-    return score
+def _select_profile(
+    entries: list[dict[str, Any]],
+    ptype: str,
+    *,
+    required_term: str,
+    target_nozzle: float,
+    require_nozzle: bool = False,
+    prefer_terms: list[str] | None = None,
+    explicit_query: str | None = None,
+) -> tuple[Path | None, list[str]]:
+    """Select one unambiguous profile honoring mandatory machine/nozzle constraints.
 
+    Returns (chosen_path, ambiguous_names). When ambiguous_names is non-empty,
+    multiple candidates tied for best match and require explicit user confirmation.
+    """
+    req = (required_term or "").strip()
+    if not req:
+        return None, []
 
-def _pick_best(entries: list[dict[str, Any]], ptype: str, queries: list[str]) -> Path | None:
     cands = [e for e in entries if e["type"] == ptype and e.get("instantiation")]
     if not cands:
         cands = [e for e in entries if e["type"] == ptype]
     if not cands:
-        return None
-    scored = sorted(cands, key=lambda e: (_score_match(e, queries), -len(e["name"])), reverse=True)
-    if _score_match(scored[0], queries) <= 10 and queries:
-        return None
-    return Path(scored[0]["path"])
+        return None, []
+
+    req_low = req.lower()
+    exp_low = (explicit_query or "").strip().lower()
+    prefer = [t.strip().lower() for t in (prefer_terms or []) if t and t.strip()]
+    query_ctx = " ".join(x for x in (req_low, exp_low, *prefer) if x)
+
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for entry in cands:
+        name = str(entry["name"])
+        name_low = name.lower()
+        if req_low not in name_low:
+            continue
+        nozzle_hit, nozzle_conflict = _nozzle_status(entry, target_nozzle)
+        if nozzle_conflict:
+            # Allow overriding nozzle conflict ONLY when user explicitly typed a nozzle in their query.
+            if not (exp_low and _extract_name_nozzles(exp_low, "machine")):
+                continue
+        if require_nozzle and not nozzle_hit:
+            continue
+
+        score = 10 if entry.get("instantiation") else 0
+        if exp_low and name_low == exp_low:
+            score += 200
+        elif name_low == req_low:
+            score += 100
+        else:
+            score += 20
+        if nozzle_hit:
+            score += 25
+        for term in prefer:
+            if term in name_low:
+                score += 15
+        if ptype == "filament":
+            for tok in _SPECIALTY_FILAMENT_TOKENS:
+                if tok in name_low and tok not in query_ctx:
+                    score -= 15
+        scored.append((score, entry))
+
+    if not scored:
+        return None, []
+    best_score = max(s for s, _ in scored)
+    best = [e for s, e in scored if s == best_score]
+    if len(best) == 1:
+        return Path(best[0]["path"]), []
+    # Deduplicate identical paths/names while flagging genuine multi-profile ambiguity.
+    unique_names = sorted({str(e["name"]) for e in best})
+    if len(unique_names) == 1:
+        return Path(best[0]["path"]), []
+    return None, unique_names
 
 
 def sync_profiles(
@@ -260,22 +357,86 @@ def sync_profiles(
         }
 
     nozzle_str = f"{profile.nozzle_mm:g}"
-    m_queries = [machine_query] if machine_query else [profile.expected_printer_id_contains or profile.name, nozzle_str]
-    p_queries = [process_query] if process_query else ["0.20", "standard", profile.expected_printer_id_contains or profile.name, nozzle_str]
-    f_queries = [filament_query] if filament_query else ["PLA", profile.vendor if profile.vendor != "generic" else "generic", nozzle_str]
+    machine_identity = (profile.expected_printer_id_contains or profile.name or "").strip()
+    first_material = next((str(m).strip() for m in (profile.materials or []) if str(m).strip()), "")
+    vendor_hints: list[str] = []
+    if profile.vendor and profile.vendor != "generic":
+        vendor_hints.append(profile.vendor)
+    if machine_identity:
+        vendor_hints.append(machine_identity)
+        short_model = machine_identity.split()[-1]
+        if len(short_model) >= 2 and short_model.lower() not in {h.lower() for h in vendor_hints}:
+            vendor_hints.append(short_model)
 
-    if profile.key:
-        # A nozzle diameter alone is not evidence that a machine preset matches.
-        m_queries = [machine_query or profile.expected_printer_id_contains or profile.name]
-        p_queries = [process_query or profile.expected_printer_id_contains or profile.name]
-        f_queries = [filament_query or profile.materials[0]]
-    m_src = _pick_best(entries, "machine", [q for q in m_queries if q])
-    p_src = _pick_best(entries, "process", [q for q in p_queries if q])
-    f_src = _pick_best(entries, "filament", [q for q in f_queries if q])
+    m_req = (machine_query or "").strip() or machine_identity
+    p_req = (process_query or "").strip() or machine_identity
+    f_req = (filament_query or "").strip() or first_material
 
-    if profile.key and not (m_src and p_src and f_src):
-        return {"ok": False, "tool": "u1-profiles",
-                "error": "Check u1 profiles list and specify --machine, --process and --filament for this printer."}
+    m_src, m_amb = _select_profile(
+        entries,
+        "machine",
+        required_term=m_req,
+        target_nozzle=profile.nozzle_mm,
+        require_nozzle=not bool(machine_query),
+        prefer_terms=[nozzle_str],
+        explicit_query=machine_query,
+    )
+    p_src, p_amb = _select_profile(
+        entries,
+        "process",
+        required_term=p_req,
+        target_nozzle=profile.nozzle_mm,
+        require_nozzle=False,
+        prefer_terms=[] if process_query else ["0.20", "standard", nozzle_str],
+        explicit_query=process_query,
+    )
+    f_src, f_amb = _select_profile(
+        entries,
+        "filament",
+        required_term=f_req,
+        target_nozzle=profile.nozzle_mm,
+        require_nozzle=False,
+        prefer_terms=[] if filament_query else [*vendor_hints, nozzle_str],
+        explicit_query=filament_query,
+    )
+
+    ambiguous = {
+        kind: names
+        for kind, names in (("machine", m_amb), ("process", p_amb), ("filament", f_amb))
+        if names
+    }
+    if ambiguous:
+        detail = "; ".join(f"{k}: {', '.join(v[:8])}" for k, v in ambiguous.items())
+        return {
+            "ok": False,
+            "tool": "u1-profiles",
+            "needs_confirmation": True,
+            "ambiguous": ambiguous,
+            "error": (
+                f"Ambiguous slicer profiles for '{profile.name}' ({nozzle_str} mm nozzle): {detail}. "
+                "Ask the user to confirm and pass explicit --machine, --process and --filament."
+            ),
+            "hint": "Run `u1 profiles list` and re-run `u1 profiles sync --machine ... --process ... --filament ...`.",
+        }
+
+    if not (m_src and p_src and f_src):
+        missing_kinds = [
+            kind
+            for kind, src in (("machine", m_src), ("process", p_src), ("filament", f_src))
+            if src is None
+        ]
+        if profile.key or "machine" in missing_kinds:
+            return {
+                "ok": False,
+                "tool": "u1-profiles",
+                "needs_confirmation": True,
+                "missing": missing_kinds,
+                "error": (
+                    f"Could not unambiguously match {', '.join(missing_kinds)} profile(s) for "
+                    f"'{profile.name}' ({nozzle_str} mm nozzle, material '{f_req or 'unset'}'). "
+                    "Check `u1 profiles list` and specify --machine, --process and --filament."
+                ),
+            }
 
     out_dir = base / "profiles" / "local"
     out_dir = out_dir / "printers" / profile.key if profile.key else out_dir / _slugify(profile.id)

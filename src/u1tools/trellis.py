@@ -9,6 +9,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from u1tools.paths import sanitized_subprocess_env
+
 RELEASE = "v0.8.1"
 MULTIVIEW = "6b9d57fb556641497e5b1e09a4b6b021e9c551c5"
 REPO = "https://github.com/pwilkin/trellis.cpp"
@@ -129,7 +131,7 @@ def _build(env: Path) -> Path:
         ["cmake", "--build", "build", "--target", "trellis-cli", "--parallel", "4"],
     ]
     for cmd in commands:
-        subprocess.run(cmd, check=True, cwd=src, stdout=sys.stderr)
+        subprocess.run(cmd, check=True, cwd=src, stdout=sys.stderr, env=runtime_env())
     return build / EXE
 
 
@@ -158,8 +160,8 @@ def binary(env: Path) -> Path | None:
 
 
 def runtime_env(base: dict[str, str] | None = None) -> dict[str, str]:
-    """Ensure Windows child processes see installed CUDA runtime DLLs even in stale shells."""
-    env = dict(os.environ if base is None else base)
+    """Ensure Windows child processes see installed CUDA runtime DLLs without inheriting secrets."""
+    env = sanitized_subprocess_env(base, strip_pythonpath=True)
     if os.name != "nt":
         return env
     current = env.get("PATH", "")

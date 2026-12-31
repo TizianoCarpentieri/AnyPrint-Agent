@@ -31,7 +31,7 @@ from u1tools.eval3d import PinholeCamera
 from u1tools.iojson import emit
 from u1tools.mv_consistency import ConsistencyView, check_multiview_consistency
 from u1tools.packs import python_in
-from u1tools.paths import repo_root
+from u1tools.paths import repo_root, sanitized_subprocess_env
 
 WORKER_PATH = Path(__file__).with_name("pixal3d_mv_worker.py").resolve()
 DEFAULT_VIEW_NAMES = ("front", "right", "back", "left")
@@ -124,10 +124,7 @@ def matte_preserve_framing(src: Path, dest_rgba: Path, root: Path) -> dict[str, 
             "--models", str(trellis.weights_dir(env_ai3d)),
             "--birefnet", "--bg-only",
         ]
-        child_env = trellis.runtime_env({
-            k: v for k, v in os.environ.items()
-            if k.upper() not in {"PRINTER_API_KEY", "SNAPMAKER_U1_API_KEY", "FAL_KEY", "PYTHONPATH"}
-        })
+        child_env = trellis.runtime_env(sanitized_subprocess_env(strip_pythonpath=True))
         proc = subprocess.run(cmd, cwd=tmp_dir, stdout=sys.stderr, stderr=sys.stderr, env=child_env, timeout=300)
         cut_path = tmp_dir / "matte_cutout.png"
         if proc.returncode != 0 or not cut_path.is_file():
@@ -175,10 +172,7 @@ def run_worker(root: Path, worker_args: list[str], *, timeout: int = 3600) -> di
     py = _worker_python(root)
     cache_root = ai3d_mv_cache_root(root)
     cmd = [str(py), str(WORKER_PATH), "--cache-dir", str(cache_root), *worker_args]
-    child_env = {
-        k: v for k, v in os.environ.items()
-        if k.upper() not in {"PRINTER_API_KEY", "SNAPMAKER_U1_API_KEY", "FAL_KEY", "PYTHONPATH"}
-    }
+    child_env = sanitized_subprocess_env(strip_pythonpath=True)
     child_env["U1_AI3D_CACHE_DIR"] = str(cache_root)
     proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=child_env, timeout=timeout)
     if proc.stderr:
@@ -636,7 +630,8 @@ def prepare_and_reconstruct(
                 d3d_max_tokens=int(d3d_max_tokens),
             )
             d3d_args[2] = str(d3d_glb)
-            proc = subprocess.run(d3d_args, capture_output=True, text=True, env=trellis.runtime_env(), check=False)
+            d3d_env = trellis.runtime_env(sanitized_subprocess_env(strip_pythonpath=True))
+            proc = subprocess.run(d3d_args, capture_output=True, text=True, env=d3d_env, check=False)
             if proc.returncode != 0 or not d3d_glb.is_file():
                 raise RuntimeError(f"Direct3D-V3 P2 refinement failed (rc={proc.returncode}): {proc.stderr[-800:]}")
             d3d_report = {

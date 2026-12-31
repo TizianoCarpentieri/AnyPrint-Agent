@@ -13,7 +13,17 @@ from typing import Any
 
 from u1tools import __version__
 from u1tools.iojson import emit
-from u1tools.paths import detect_slicers, load_dotenv, repo_root, which_openscad, which_orca, which_slicer
+from u1tools.paths import (
+    detect_slicers,
+    detect_slicers_for_profile,
+    load_dotenv,
+    repo_root,
+    sanitized_subprocess_env,
+    user_apps_dirs,
+    which_openscad,
+    which_orca,
+    which_slicer,
+)
 from u1tools.profile import load_profile
 
 REQUIRED_SKILLS = (
@@ -27,6 +37,7 @@ REQUIRED_SKILLS = (
     "inspecting-geometry",
     "validating-dfam",
     "assembling-3mf",
+    "publishing-marketplace",
     "slicing-orca",
     "controlling-u1",
     "checking-environment",
@@ -41,7 +52,14 @@ CORE_IMPORTS = ("numpy", "trimesh", "PIL", "lxml", "requests", "scipy", "rtree",
 
 def _run(cmd: list[str], timeout: float = 8) -> tuple[int, str, str]:
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
+        p = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+            env=sanitized_subprocess_env(),
+        )
         return p.returncode, p.stdout.strip(), p.stderr.strip()
     except OSError:
         return 127, "", "not found"
@@ -77,9 +95,10 @@ def _blender() -> dict | None:
         if p
     ]
     if os.name == "nt":
-        local_apps = Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "AgentStampanteU1" / "apps" / "Blender"
-        if local_apps.is_dir():
-            candidates.extend(sorted(local_apps.glob("*/blender.exe"), reverse=True))
+        for apps_root in user_apps_dirs():
+            local_apps = apps_root / "Blender"
+            if local_apps.is_dir():
+                candidates.extend(sorted(local_apps.glob("*/blender.exe"), reverse=True))
         base = Path(os.getenv("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"
         candidates.extend(sorted(base.glob("Blender */blender.exe"), reverse=True))
     elif sys.platform == "darwin":
@@ -429,7 +448,7 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     py = sys.version_info
     imports = _import_status()
     openscad = which_openscad()
-    slicers = detect_slicers()
+    slicers = detect_slicers_for_profile(profile.key, detector=detect_slicers)
     active_slicer_type, active_slicer_bin = which_slicer(
         preferred_type=profile.slicer.get("type"),
         configured_bin=profile.slicer.get("bin"),
@@ -441,7 +460,7 @@ def collect(root: Path | None = None) -> dict[str, Any]:
         strict=bool(profile.key),
         cli_only=True,
     )
-    orca = which_orca()
+    orca = None if profile.key else which_orca()
     skills = _skill_status(root)
     agents_md = (root / "AGENTS.md").is_file()
     knowledge_md = (root / "docs" / "KNOWLEDGE.md").is_file()
@@ -507,10 +526,22 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     )
 
     if active_slicer_bin is None:
-        warnings.append(
-            "No 3D slicer binary detected on this PC. You can still generate .3mf/.stl files and transfer them, "
-            "or install a slicer (e.g. Snapmaker Orca / OrcaSlicer / PrusaSlicer / Bambu Studio)."
-        )
+        selected_slicer = str(profile.slicer.get("type") or "")
+        if profile_configured and selected_slicer == "none":
+            warnings.append(
+                "Active printer slicer is set to 'none' (manual export/transfer mode). "
+                "Generate .3mf/.stl files and slice them on the target computer."
+            )
+        elif profile_configured and slicers:
+            warnings.append(
+                f"Configured slicer '{selected_slicer}' for printer '{profile.key or 'default'}' was not found "
+                f"(detected on PC: {', '.join(sorted(slicers))}). Do not substitute another printer's slicer."
+            )
+        else:
+            warnings.append(
+                "No 3D slicer binary detected on this PC. You can still generate .3mf/.stl files and transfer them, "
+                "or install a slicer (e.g. Snapmaker Orca / OrcaSlicer / PrusaSlicer / Bambu Studio)."
+            )
     elif cli_slicer_bin is not None and not flattened["ready"]:
         warnings.append(
             "CLI slicer found, but flattened profiles are not configured yet. "
@@ -521,16 +552,24 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     host = profile.effective_host()
     port = profile.effective_port()
     printer = {
-        "backend": backend_type,
-        "configured": backend_type != "none" and bool(host),
+        "key": (profile.key or "default") if profile_configured else None,
+        "backend": backend_type if profile_configured else None,
+        "configured": profile_configured and backend_type != "none" and bool(host),
         "host": host or None,
         "port": port,
+        "api_key_env": profile.backend.get("api_key_env") if profile_configured else None,
+        "api_key_configured": bool(profile.effective_api_key()) if profile_configured else False,
         "autonomy_level": profile.autonomy_level,
     }
-    if backend_type != "none" and not host and profile.autonomy_level >= 1:
+    if profile_configured and backend_type != "none" and not host and profile.autonomy_level >= 1:
+        host_hint = (
+            "run `python scripts/u1 profile set --host <IP>`"
+            if profile.key
+            else "set PRINTER_HOST or run `python scripts/u1 profile set --host <IP>`"
+        )
         warnings.append(
             f"Backend '{backend_type}' selected with autonomy level {profile.autonomy_level}, "
-            "but no printer host is configured (set PRINTER_HOST or run `u1 profile set --host <IP>`)."
+            f"but no printer host is configured ({host_hint})."
         )
 
     core_ok = not errors
@@ -574,6 +613,8 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     slicing_ready = bool(cli_slicer_bin is not None and flattened["ready"])
     printer_ready = backend_type != "none" and bool(host)
 
+    active_key = (profile.key or "default") if profile_configured else None
+    notes_file = (profile_file.parent / "printers" / active_key / "notes.md") if active_key else None
     return {
         "ok": core_ok,
         "tool": "u1-doctor",
@@ -595,7 +636,7 @@ def collect(root: Path | None = None) -> dict[str, Any]:
         "profile": {
             "configured": profile_configured,
             "path": str(profile_file),
-            "key": (profile.key or "default") if profile_configured else None,
+            "key": active_key,
             "slicer_type": profile.slicer["type"] if profile_configured else None,
             "id": profile.id if profile_configured else None,
             "name": profile.name if profile_configured else None,
@@ -604,6 +645,8 @@ def collect(root: Path | None = None) -> dict[str, Any]:
             "nozzle_mm": profile.nozzle_mm,
             "autonomy_level": profile.autonomy_level,
             "docs_present": printer_doc_ok,
+            "notes": str(notes_file) if notes_file else None,
+            "notes_exists": bool(notes_file and notes_file.is_file()),
         },
         "printer": printer,
         "knowledge": {"agents_md": agents_md, "knowledge_md": knowledge_md, "quick_start_md": qsg, "skills": skills},

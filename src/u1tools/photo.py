@@ -15,7 +15,7 @@ from u1tools import trellis
 from u1tools.doctor import collect
 from u1tools.iojson import emit
 from u1tools.packs import python_in
-from u1tools.paths import repo_root
+from u1tools.paths import repo_root, sanitized_subprocess_env
 from u1tools.profile import load_profile
 from u1tools.routing import ENGINES, route
 
@@ -88,11 +88,11 @@ def _generate(args, root: Path, job: Path, images: list[str]) -> None:
             d3d_cfg=getattr(args, "d3d_cfg", None),
             d3d_max_tokens=getattr(args, "d3d_max_tokens", None),
         )
-    child_env = {k: v for k, v in os.environ.items()
-                 if k.upper() not in {"PRINTER_API_KEY", "SNAPMAKER_U1_API_KEY", "FAL_KEY", "PYTHONPATH"}}
-    if cloud:
-        child_env["FAL_KEY"] = os.environ["FAL_KEY"]
-    else:
+    child_env = sanitized_subprocess_env(
+        allow=("FAL_KEY",) if cloud else (),
+        strip_pythonpath=True,
+    )
+    if not cloud:
         child_env = trellis.runtime_env(child_env)
     try:
         proc = subprocess.run(command, cwd=job, stdout=sys.stderr, env=child_env,

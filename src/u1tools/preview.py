@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from u1tools.iojson import emit
-from u1tools.paths import load_dotenv, repo_root, which_openscad
+from u1tools.paths import load_dotenv, repo_root, sanitized_subprocess_env, which_openscad
 
 # OpenSCAD --camera=tx,ty,tz,rotx,roty,rotz,dist  + --viewall --autocenter
 VIEWS = {
@@ -166,7 +166,7 @@ def render_views(src: Path, out_dir: Path, views: list[str], size: str = "800,60
             str(png),
             str(scad),
         ]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=sanitized_subprocess_env())
         if p.returncode != 0 or not png.is_file():
             errors.append(f"{name}: {(p.stderr or p.stdout)[-1500:]}")
         else:

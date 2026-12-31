@@ -39,6 +39,12 @@ class MoonrakerGenericBackend(PrinterBackend):
     def _connection(self) -> tuple[str, dict[str, str]]:
         host = self.profile.effective_host()
         if not host:
+            if self.profile.key:
+                raise RuntimeError(
+                    f"Printer host is not configured for '{self.profile.key}'. "
+                    f"Run `python scripts/u1 profile set --host <IP>` "
+                    f"(and set `{self.profile.backend.get('api_key_env')}` if an API key is required)."
+                )
             raise RuntimeError(
                 "Printer host is not configured. Set PRINTER_HOST / SNAPMAKER_U1_HOST "
                 "or run `python scripts/u1 profile set --host <IP>`."
@@ -156,6 +162,7 @@ class MoonrakerGenericBackend(PrinterBackend):
             "tool": "u1-status",
             "backend": self.backend_type,
             "printer": self.profile.name,
+            "printer_key": self.profile.key or "default",
             "autonomy_level": self.profile.autonomy_level,
             "url": url,
             "discovered_objects": objects,
@@ -273,13 +280,15 @@ class MoonrakerGenericBackend(PrinterBackend):
                 pass
 
         ext = ".jpg" if is_jpeg else ".png"
-        dest = out_path or (repo_root() / ".u1" / f"last_snapshot{ext}")
+        printer_slot = self.profile.key or "default"
+        dest = out_path or (repo_root() / ".u1" / "printers" / printer_slot / f"last_snapshot{ext}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(content)
 
         return {
             "ok": fresh,
             "tool": "u1-snapshot",
+            "printer_key": printer_slot,
             "url": cam_url,
             "path": str(dest.resolve()),
             "bytes": len(content),
@@ -375,6 +384,8 @@ class MoonrakerGenericBackend(PrinterBackend):
             "ok": True,
             "tool": "u1-upload",
             "backend": self.backend_type,
+            "printer": self.profile.name,
+            "printer_key": self.profile.key or "default",
             "path": str(path),
             "remote_filename": remote_path,
             "print_started": False,
@@ -481,6 +492,7 @@ class MoonrakerGenericBackend(PrinterBackend):
                 "tool": "u1-preflight",
                 "backend": self.backend_type,
                 "printer": self.profile.name,
+                "printer_key": self.profile.key or "default",
                 "checks": checks,
                 "error": "Preflight failed: printer is unreachable.",
             }
@@ -620,6 +632,7 @@ class MoonrakerGenericBackend(PrinterBackend):
             "tool": "u1-preflight",
             "backend": self.backend_type,
             "printer": self.profile.name,
+            "printer_key": self.profile.key or "default",
             "filename": filename,
             "autonomy_level": self.profile.autonomy_level,
             "summary_it": summary_it,
@@ -687,6 +700,7 @@ class MoonrakerGenericBackend(PrinterBackend):
             "tool": "u1-start",
             "backend": self.backend_type,
             "printer": self.profile.name,
+            "printer_key": self.profile.key or "default",
             "filename": filename,
             "preflight": pf,
             "response": body,

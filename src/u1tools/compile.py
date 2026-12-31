@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from u1tools.iojson import emit
-from u1tools.paths import load_dotenv, repo_root, which_openscad
+from u1tools.paths import load_dotenv, repo_root, sanitized_subprocess_env, which_openscad
 
 INNER_LOOP_HINT = (
     "Feed stderr back into the next CAD edit. Cap the inner compile loop at 3 attempts, "
@@ -30,7 +30,7 @@ def _compile_scad(src: Path, out: Path, timeout: int) -> dict:
     cmd = [str(binary), "-o", str(out), str(src)]
     t0 = time.monotonic()
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=sanitized_subprocess_env())
     except subprocess.TimeoutExpired:
         return {
             "ok": False,
@@ -66,7 +66,7 @@ def _compile_scad(src: Path, out: Path, timeout: int) -> dict:
 
 def _compile_python(src: Path, out: Path, timeout: int) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
+    env = sanitized_subprocess_env()
     env["U1_COMPILE_OUT"] = str(out)
     cmd = [sys.executable, str(src), str(out)]
     t0 = time.monotonic()

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from u1tools import trellis
 from u1tools.iojson import emit
-from u1tools.paths import load_dotenv, repo_root
+from u1tools.paths import load_dotenv, repo_root, sanitized_subprocess_env
 
 PACKS = ("core", "cad", "mesh-edit", "ai3d-local", "ai3d-cloud")
 CLOUD = ["rembg[cpu]==2.0.93", "pillow>=10.4", "requests>=2.32,<3"]
@@ -69,15 +69,16 @@ def setup(root: Path, pack: str, multiview: bool = False, dry_run: bool = False)
     if result["blockers"]:
         return dict(result, ok=False, error=" ".join(result["blockers"]))
     env = Path(result["environment"])
+    child_env = sanitized_subprocess_env(strip_pythonpath=True)
     for step in result["commands"]:
-        subprocess.run(step, cwd=root, stdout=sys.stderr, check=True)
+        subprocess.run(step, cwd=root, stdout=sys.stderr, env=child_env, check=True)
     if pack == "ai3d-local":
         result["cli"] = trellis.install(env, multiview)
     elif pack != "core":
         imports = {"cad": "build123d", "mesh-edit": "manifold3d, skimage.measure",
                    "ai3d-cloud": "rembg, requests, PIL.Image"}
         subprocess.run([str(python_in(env)), "-I", "-c", "import " + imports[pack]],
-                       cwd=root, stdout=sys.stderr, check=True)
+                       cwd=root, stdout=sys.stderr, env=child_env, check=True)
     return dict(result, installed=True, next="u1 doctor")
 
 

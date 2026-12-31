@@ -11,6 +11,7 @@ from typing import Any
 from u1tools.iojson import emit
 from u1tools.paths import (
     detect_slicers,
+    detect_slicers_for_profile,
     load_dotenv,
     repo_root,
     upsert_env,
@@ -20,6 +21,7 @@ from u1tools.profile import (
     VALID_BACKENDS,
     VALID_SLICERS,
     PrinterProfile,
+    clean_materials,
     default_tool_labels,
     inventory,
     printer_key,
@@ -44,7 +46,7 @@ def discover(root: Path | None = None) -> dict[str, Any]:
     load_dotenv(base)
     profile, configured, ppath = load_profile(base)
     openscad = which_openscad()
-    slicers = detect_slicers()
+    slicers = detect_slicers_for_profile(profile.key, detector=detect_slicers)
     presets = list_presets(base)
     flattened = _find_local_flattened_profiles(base)
 
@@ -55,22 +57,34 @@ def discover(root: Path | None = None) -> dict[str, Any]:
         {
             "mode": "quick-snapmaker-u1",
             "label": "Snapmaker U1 (4 testine, 270³ mm, Snapmaker Orca)",
-            "command": "python scripts/u1 init --preset snapmaker-u1",
+            "command": "python scripts/u1 init --preset snapmaker-u1 --key KEY --slicer snapmaker-orca",
         },
         {
             "mode": "quick-klipper",
-            "label": "Stampante Klipper / Moonraker generica (Voron, K1, Ender-3 V3, Neptune 4, QIDI, Sovol)",
-            "command": "python scripts/u1 init --preset klipper-generic",
+            "label": "Stampante Klipper / Moonraker generica (verifica variante, piatto e slicer)",
+            "command": "python scripts/u1 init --preset klipper-generic --key KEY --slicer SLICER",
         },
         {
             "mode": "quick-fdm",
-            "label": "Qualsiasi stampante FDM in modalità Slicer-First (.3mf pronto per Orca / Prusa / Bambu)",
-            "command": "python scripts/u1 init --preset fdm-generic",
+            "label": "Qualsiasi stampante FDM in modalità Slicer-First (.3mf pronto per il tuo slicer)",
+            "command": "python scripts/u1 init --preset fdm-generic --key KEY --slicer SLICER",
         },
     ]
 
-    for option in quick_options:
-        option["command"] += " --key KEY"
+    active_entry = next((e for e in saved["printers"] if e["key"] == saved["active"]), None)
+    if not configured:
+        hint = (
+            "Ask which FDM printer(s) the user owns. Verify the exact variant and slicer "
+            "from official sources before running u1 init --preset ID --key KEY --slicer SLICER."
+        )
+    elif active_entry and not active_entry.get("notes_exists", False):
+        hint = (
+            f"Active printer '{saved['active']}' has no local notes yet. Confirm the target printer, "
+            f"run `u1 profile use {saved['active']}` to initialize its notes.md, or add another printer with `u1 init --preset ID --key KEY`."
+        )
+    else:
+        hint = "Confirm the target printer for this job. Read its private notes or use u1 profile use KEY."
+
     return {
         "ok": True,
         "tool": "u1-discover",
@@ -82,6 +96,7 @@ def discover(root: Path | None = None) -> dict[str, Any]:
         "recommended_slicer": recommended_slicer,
         "profile": {
             "configured": configured,
+            "key": saved["active"],
             "path": str(ppath),
             "active_id": profile.id if configured else None,
             "active_name": profile.name if configured else None,
@@ -92,11 +107,7 @@ def discover(root: Path | None = None) -> dict[str, Any]:
         "flattened_profiles": flattened,
         "quick_options": quick_options,
         "library": saved,
-        "hint": (
-            "Confirm the target printer for this job. Read its private notes or use u1 profile use KEY."
-            if configured else "Ask which FDM printer(s) the user owns. Verify the exact variant and slicer "
-            "from official sources before running u1 init --preset ID --key KEY."
-        ),
+        "hint": hint,
     }
 
 
@@ -137,14 +148,16 @@ def init_profile(
         if key:
             prof.key = key
             write_dotenv = False
-        if materials:
-            prof.materials = materials
+        if materials is not None:
+            prof.materials = clean_materials(materials)
     except Exception as exc:
         return {"ok": False, "tool": "u1-init", "error": str(exc)}
 
-    detected_slicers = detect_slicers()
+    detected_slicers = detect_slicers_for_profile(prof.key, detector=detect_slicers)
     try:
-        if name:
+        if name is not None:
+            if not name.strip():
+                raise ValueError("Printer name cannot be empty.")
             prof.name = name.strip()
         if bed:
             prof.bed_mm = parse_vec3(bed)
@@ -153,7 +166,9 @@ def init_profile(
         if safe_bed:
             prof.safe_bed_mm = parse_vec3(safe_bed)
         if extruders is not None:
-            prof.extruders = max(1, int(extruders))
+            if int(extruders) < 1:
+                raise ValueError("extruders must be >= 1.")
+            prof.extruders = int(extruders)
             prof.tool_labels = default_tool_labels(prof.extruders, vendor=prof.vendor)
         if nozzle is not None:
             prof.nozzle_mm = float(nozzle)
@@ -237,6 +252,13 @@ def init_profile(
         if env_updates:
             upsert_env(base, env_updates)
 
+    warnings: list[str] = []
+    if flatten_report is not None and not flatten_report.get("ok"):
+        warnings.append(
+            f"Auto-flatten did not complete: {flatten_report.get('error', 'unknown error')}. "
+            "Run `u1 profiles list` and `u1 profiles sync --machine ... --process ... --filament ...`."
+        )
+
     return {
         "ok": True,
         "tool": "u1-init",
@@ -245,10 +267,16 @@ def init_profile(
         "profile": prof.to_dict(),
         "env_updated": sorted(env_updates.keys()),
         "flatten": flatten_report,
+        "warnings": warnings,
         "hint": (
             f"Profile '{prof.name}' saved (autonomy level {prof.autonomy_level}, "
             f"backend {prof.backend['type']}, slicer {prof.slicer['type']}). "
-            "Run `python scripts/u1 doctor` to verify readiness."
+            + (
+                "Flattened profiles need confirmation (see flatten/warnings). "
+                if warnings
+                else ""
+            )
+            + "Run `python scripts/u1 doctor` to verify readiness."
         ),
     }
 

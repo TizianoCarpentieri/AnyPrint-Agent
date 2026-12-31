@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from u1tools.iojson import emit
-from u1tools.paths import SLICER_DISPLAY_NAMES, load_dotenv, repo_root, which_slicer
+from u1tools.paths import SLICER_DISPLAY_NAMES, load_dotenv, repo_root, sanitized_subprocess_env, which_slicer
 from u1tools.profile import load_profile
 
 
@@ -27,7 +27,13 @@ def open_in_slicer(path: Path, *, slicer_type: str | None = None) -> dict:
 
     wanted = slicer_type or profile.slicer.get("type")
     if wanted == "none":
-        wanted = None
+        return {
+            "ok": False,
+            "tool": "u1-open",
+            "error": "Active printer has slicer set to 'none' (manual transfer mode).",
+            "hint": "Choose a slicer with `python scripts/u1 profile set --slicer <type>` or open the file manually.",
+            "file": str(path),
+        }
     found_type, binary = which_slicer(
         preferred_type=wanted,
         strict=bool(profile.key or slicer_type),
@@ -47,17 +53,18 @@ def open_in_slicer(path: Path, *, slicer_type: str | None = None) -> dict:
         }
 
     display = SLICER_DISPLAY_NAMES.get(found_type or "", binary.name)
+    child_env = sanitized_subprocess_env()
     try:
         if sys.platform == "darwin":
             app = _macos_app_bundle(binary)
             if app is not None:
-                subprocess.Popen(["open", "-a", str(app), str(path)])
+                subprocess.Popen(["open", "-a", str(app), str(path)], env=child_env)
             else:
-                subprocess.Popen(["open", str(path)])
+                subprocess.Popen(["open", str(path)], env=child_env)
         elif os.name == "nt":
-            subprocess.Popen([str(binary), str(path)])
+            subprocess.Popen([str(binary), str(path)], env=child_env)
         else:
-            subprocess.Popen([str(binary), str(path)])
+            subprocess.Popen([str(binary), str(path)], env=child_env)
     except OSError as exc:
         return {"ok": False, "tool": "u1-open", "error": str(exc), "file": str(path)}
     return {

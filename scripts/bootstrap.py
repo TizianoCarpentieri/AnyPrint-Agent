@@ -57,7 +57,11 @@ def warn(msg: str) -> None:
 def apps_dir() -> Path:
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-        return base / "AgentStampanteU1" / "apps"
+        new_dir = base / "AnyPrintAgent" / "apps"
+        legacy_dir = base / "AgentStampanteU1" / "apps"
+        if not new_dir.exists() and legacy_dir.exists():
+            return legacy_dir
+        return new_dir
     return Path.home() / "Applications"
 
 
@@ -95,7 +99,7 @@ def install_uv() -> str:
 
 def _http_get_text(url: str, timeout: int = 15) -> str:
     ctx = ssl.create_default_context()
-    req = urllib.request.Request(url, headers={"User-Agent": "AgentStampanteU1-bootstrap"})
+    req = urllib.request.Request(url, headers={"User-Agent": "AnyPrintAgent-bootstrap"})
     with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
@@ -104,7 +108,7 @@ def download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     log(f"Downloading {url}")
     ctx = ssl.create_default_context()
-    req = urllib.request.Request(url, headers={"User-Agent": "AgentStampanteU1-bootstrap"})
+    req = urllib.request.Request(url, headers={"User-Agent": "AnyPrintAgent-bootstrap"})
     with urllib.request.urlopen(req, context=ctx, timeout=600) as resp, dest.open("wb") as out:
         shutil.copyfileobj(resp, out)
 

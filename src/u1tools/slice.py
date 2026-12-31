@@ -8,7 +8,7 @@ from typing import Any
 
 from u1tools.gcode_check import extract_gcode_from_3mf, validate_gcode_file
 from u1tools.iojson import emit
-from u1tools.paths import load_dotenv, repo_root, which_slicer
+from u1tools.paths import load_dotenv, repo_root, sanitized_subprocess_env, which_slicer
 from u1tools.profile import PrinterProfile, load_profile
 
 # Real Orca / Snapmaker Orca / Bambu Studio CLI flags.
@@ -223,8 +223,9 @@ def slice_model(
         cmd.extend(["--arrange", "1"])
     cmd.append(str(model))
 
+    slicer_env = sanitized_subprocess_env()
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=slicer_env)
     except subprocess.TimeoutExpired:
         return {"ok": False, "tool": "u1-slice", "error": "slice timeout (600s)", "cmd": cmd}
 
@@ -234,7 +235,7 @@ def slice_model(
         idx_e = cmd.index("--export-3mf")
         cmd_retry = cmd[:idx_e] + cmd[idx_e + 2 :]
         try:
-            p_retry = subprocess.run(cmd_retry, capture_output=True, text=True, timeout=600)
+            p_retry = subprocess.run(cmd_retry, capture_output=True, text=True, timeout=600, env=slicer_env)
             if p_retry.returncode == 0:
                 p = p_retry
                 cmd = cmd_retry
@@ -304,6 +305,7 @@ def slice_model(
         "tool": "u1-slice",
         "slicer": slicer_type,
         "printer": profile.name,
+        "printer_key": profile.key or "default",
         "cmd": cmd,
         "returncode": p.returncode,
         "output_dir": str(out_dir),
