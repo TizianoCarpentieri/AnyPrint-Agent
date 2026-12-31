@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "ender3-v3",
-  "name": "Creality Ender-3 V3 / K1 (Klipper)",
+  "name": "Creality Ender-3 V3 (220×220×250 template)",
   "vendor": "creality",
   "kinematics": "corexz-or-corexy",
   "bed_mm": [220.0, 220.0, 250.0],

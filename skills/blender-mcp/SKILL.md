@@ -26,7 +26,7 @@ python scripts/u1 doctor
 ```
 
 Controlla i campi:
-- `blender`: binario rilevato (`BLENDER_BIN`, `BLENDER_PATH`, `PATH`, `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` o `Program Files\Blender Foundation`) — per il server ufficiale **Blender Lab MCP** serve **Blender 5.1+** (consigliata **5.2 LTS**).
+- `blender`: binario rilevato (`BLENDER_BIN`, `BLENDER_PATH`, `PATH`, `%LOCALAPPDATA%\AnyPrintAgent\apps\Blender\`, fallback `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` o `Program Files\Blender Foundation`) — per il server ufficiale **Blender Lab MCP** serve **Blender 5.1+** (consigliata **5.2 LTS**).
 - `blender_mcp`: stato configurazione client MCP e presenza dell'estensione ufficiale `mcp` in `extensions/user_default/mcp/blender_manifest.toml`.
 - `capabilities.blender` e `capabilities.blender_mcp`.
 
@@ -35,7 +35,7 @@ Controlla i campi:
 **Non scaricare mai Blender (~387 MB) o estensioni senza consenso esplicito dell'utente.**
 
 1. **Blender 5.1+ (consigliata 5.2 LTS):**
-   - Scaricare da [blender.org/download](https://www.blender.org/download/) (oppure archivio portable in `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` su Windows con variabile utente `BLENDER_PATH` puntata a `blender.exe`).
+   - Scaricare da [blender.org/download](https://www.blender.org/download/) (oppure archivio portable in `%LOCALAPPDATA%\AnyPrintAgent\apps\Blender\` — o nel vecchio `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` — su Windows con variabile utente `BLENDER_PATH` puntata a `blender.exe`).
 2. **Estensione ufficiale Blender Lab MCP (dentro Blender):**
    - Sorgente ufficiale: [blender.org/lab/mcp-server](https://www.blender.org/lab/mcp-server/) / `https://projects.blender.org/lab/blender_mcp` (**non** installare pacchetti PyPI terzi omonimi non correlati).
    - Installazione via GUI (*Preferences → Get Extensions / Install from Disk*) oppure via CLI di Blender:

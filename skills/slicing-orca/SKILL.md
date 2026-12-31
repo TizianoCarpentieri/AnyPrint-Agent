@@ -7,18 +7,20 @@ description: Use when the user asks to slice, flatten slicer profiles, estimate 
 
 Default di progetto (Livello 0): **apri `part.3mf` nello slicer GUI**. Questa skill entra in gioco quando l’utente vuole stime di tempo/materiale o preparare un file `.gcode` pronto per l'upload (Livello 1/2). Verifica prima con `python scripts/u1 route <caso> --need-slice`: se manca lo slicer (~200 MB) o mancano i profili appiattiti, informa l'utente e attendi conferma prima di installare o eseguire `u1 profiles sync`.
 
-## Passo 1 — Profili flattened automatici (una volta sola)
+## Passo 1 — Profili flattened automatici (per la stampante attiva)
 
-I JSON di Orca / Snapmaker Orca / Bambu Studio con `"inherits"` falliscono silenziosamente in CLI. Genera i profili appiattiti automaticamente dalla tua installazione locale:
+Prima di sincronizzare o affettare, conferma la stampante attiva con `python scripts/u1 profile show` (chiave, ugello, slicer, materiale). I JSON di Orca / Snapmaker Orca / Bambu Studio con `"inherits"` falliscono silenziosamente in CLI. `u1 profiles sync` applica **macchina e diametro ugello come vincoli obbligatori** e restituisce `needs_confirmation: true` con la lista dei candidati se c'è ambiguità:
 
 ```bash
+python scripts/u1 profiles list
 python scripts/u1 profiles sync
-# Oppure ispeziona e appiattisci manualmente:
-python scripts/u1 profiles list --filter "Snapmaker U1"
+# Se ci sono più candidati o profili personalizzati, conferma con l'utente e passa i nomi esatti:
+python scripts/u1 profiles sync --machine "<macchina>" --process "<processo>" --filament "<filamento>"
+# Oppure appiattisci manualmente un singolo JSON:
 python scripts/u1 profiles flatten path/to/profile.json -o profiles/local/out.json
 ```
 
-`u1 slice` **rifiuta via codice** qualsiasi profilo JSON che contiene ancora `"inherits"`.
+I profili delle stampanti nominate vengono salvati in cartelle isolate (`profiles/local/printers/<key>/`). `u1 slice` **rifiuta via codice** qualsiasi profilo JSON che contiene ancora `"inherits"`.
 
 ## Passo 2 — Slice + Validazione automatica + Override per varianti
 

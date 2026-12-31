@@ -10,6 +10,11 @@ Supporta tre backend selezionati dal profilo attivo (`.u1/profile.json`):
 - **`moonraker-u1`:** Snapmaker U1 completa (`T0`–`T3`, `extruder`..`extruder3`, `print_task_config`, `filament_detect`).
 - **`moonraker-generic`:** qualsiasi stampante Klipper/Moonraker (Voron, Creality K1/Ender-3 V3, Neptune 4, QIDI, Sovol) con **discovery dinamico** via `/printer/objects/list`.
 
+**Verifica della destinazione prima di ogni comando LAN:**
+- Controlla `python scripts/u1 profile show`: verifica `key`, `profile.name`, `effective.host`, `effective.api_key_env` e `effective.api_key_configured` (per le stampanti nominate usa `u1 profile set --host <IP>` e la variabile isolata `ANYPRINT_<KEY>_API_KEY`, non il vecchio `PRINTER_HOST`/`PRINTER_API_KEY`).
+- Gli snapshot automatici sono isolati per macchina (`.u1/printers/<key>/last_snapshot.*`).
+- Qualunque cambio stampante (`u1 profile use KEY`) **invalida** `dfam`, slicing, `preflight` e conferme precedenti: riesegui tutto sulla nuova macchina prima di caricare o avviare.
+
 ## Gate di Autonomia (applicati dal codice Python)
 
 - **Livello 0:** solo lettura `status`; `upload` e `start` bloccati.

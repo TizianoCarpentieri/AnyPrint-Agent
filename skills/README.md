@@ -18,11 +18,11 @@ Nessuna copia per-vendor: un solo albero, versionato con la repo.
 
 | Cartella | Quando leggerla | CLI |
 | --- | --- | --- |
-| `configuring-printer/` | prima sessione (`.u1/profile.json` assente), cambio stampante/slicer/livello autonomia | `python scripts/u1 discover` / `u1 init` / `u1 profile` |
+| `configuring-printer/` | scelta, documentazione da fonti ufficiali, memoria locale (`.u1/printers/`) e cambio stampante/slicer/materiali/autonomia | `python scripts/u1 discover` / `u1 init` / `u1 profile` |
 | `checking-environment/` | clone fresco, doctor rosso, binari mancanti | `python scripts/u1 doctor` |
 | `u1-pipeline/` | qualsiasi pezzo stampabile (orchestra le altre) | (end-to-end) |
 | `compiling-cad/` | codice SCAD/Python → mesh | `python scripts/u1 compile` |
-| [image-to-3d](image-to-3d/SKILL.md) | confronto privato di foto, riferimenti e STL, solo core | `python scripts/u1 compare-views viste.json -o artifacts/confronto.html` |
+| [confronto repliche](image-to-3d/SKILL.md#confronto-di-una-replica) | confronto locale privato di foto, riferimenti e STL binario (solo core, fuori da `route`) | `python scripts/u1 compare-views viste.json -o artifacts/confronto.html` |
 | `inspecting-geometry/` | preview PNG / vision | `python scripts/u1 preview` |
 | `validating-dfam/` | manifold, piatto, sbalzi, appoggio, pareti deterministiche | `python scripts/u1 dfam` |
 | `assembling-3mf/` | 3MF Core compliant + `model_settings.config` + handoff multi-parte | `python scripts/u1 assemble` / `u1 handoff` / `u1 open` |

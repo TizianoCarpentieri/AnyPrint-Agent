@@ -33,7 +33,7 @@ Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broke
 
 Open any AI agent with shell and local file access (**Claude Code, Cursor, OpenAI Codex, Google Antigravity, GitHub Copilot, Windsurf, Grok, …**) and paste:
 
-> Use AnyPrint Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/AnyPrint-Agent. Clone it, read `AGENTS.md`, ask before installing dependencies, run `u1 doctor` and `u1 discover`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), ask which printers I use, verify their official manuals, remember each setup and help me choose a machine and material for this job, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
+> Use AnyPrint Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/AnyPrint-Agent. Clone it, read `AGENTS.md`, ask before running bootstrap or installing dependencies, then run `u1 doctor` and `u1 discover`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), ask which printers I use, verify their official manuals, remember each setup and help me choose a machine and material for this job, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
 
 **No pre-installed Python is required** on Windows, macOS, or Linux — the 1-command bootstrap installs `uv`, manages Python 3.12, installs OpenSCAD if needed, and detects your installed slicers automatically.
 
@@ -80,7 +80,7 @@ python scripts/u1 profile use desk
 python scripts/u1 profile show
 ```
 
-Use a unique key even for identical machines. The last selected printer is active. The private index is `.u1/printers/INDEX.md`. The agent maintains each printer’s `notes.md` and updates it with confirmed results. Your previous single profile stays available as `default`. Use `profile set` for changes. Named profiles use separate slicer settings and per-machine API key variables, e.g. `ANYPRINT_LAB_API_KEY`. See [setup and source checks](skills/configuring-printer/SKILL.md).
+Use a unique key even for identical machines. The last selected printer is active. The private index is `.u1/printers/INDEX.md`. The agent maintains each printer’s `notes.md` and updates it with confirmed results. Your previous single profile stays available as `default` (initialize its notes with `u1 profile use default`). Use `profile set` for changes and `profile remove KEY` to remove an inactive machine. Named profiles isolate slicer binaries/profiles, camera snapshots, and per-machine API key variables, e.g. `ANYPRINT_LAB_API_KEY`. See [setup and source checks](skills/configuring-printer/SKILL.md).
 
 ## Supported Printers & Slicers (Adaptive by Design)
 
@@ -140,9 +140,10 @@ python3 scripts/u1 doctor
 ```text
 python scripts/u1 doctor                  # check PC capabilities: GPU, CAD, mesh/image checks, Rodin MCP, slicers
 python scripts/u1 discover                # detect installed slicers, presets, and active printer profile
-python scripts/u1 init --key workshop --preset snapmaker-u1
-python scripts/u1 init --key voron --preset klipper-generic --name "Voron 2.4" --bed 300,300,280 --host 192.168.1.50 --autonomy 1 --auto-flatten
+python scripts/u1 init --key workshop --preset snapmaker-u1 --slicer snapmaker-orca
+python scripts/u1 init --key voron --preset klipper-generic --name "Voron 2.4" --bed 300,300,280 --slicer orcaslicer --host 192.168.1.50
 python scripts/u1 init --key custom --preset fdm-generic --bed 220,220,220 --slicer prusaslicer
+python scripts/u1 profile list|use KEY|remove KEY|show|set ...
 
 python scripts/u1 route cad|mesh|photo|organic [--views 1|3|4] [--engine rodin-mcp|pixal3d-mv|direct3d|...] [--need-slice]
 python scripts/u1 compile part.scad -o part.stl
@@ -153,11 +154,12 @@ python scripts/u1 handoff part.stl -d models/part --tool T0 --material PLA
 python scripts/u1 handoff toolmap.json -d models/part     # multi-color / multi-part 3MF
 python scripts/u1 open models/part/part.3mf               # open in your configured slicer
 
-python scripts/u1 profiles sync           # auto-flatten local slicer JSON profiles (UTF-8 BOM safe)
+python scripts/u1 profiles list           # inspect available slicer profiles for active printer
+python scripts/u1 profiles sync           # auto-flatten unambiguous machine+nozzle profiles (UTF-8 BOM safe)
 python scripts/u1 slice models/part/part.3mf -d models/part/v1_safe --set layer_height=0.16 --set wall_loops=3
 python scripts/u1 slice models/part/part.3mf -d models/part/v2_bal  --set layer_height=0.16 --set wall_loops=2
 python scripts/u1 slice models/part/part.3mf -d models/part/v3_fast --set layer_height=0.20 --set wall_loops=2 --set sparse_infill_density=5%
-python scripts/u1 compare-views viste.json -o artifacts/confronto.html
+python scripts/u1 compare-views viste.json -o artifacts/confronto.html [--auto-orient] [--max-dim 2048] [--lang en|it]
 python scripts/u1 compare-slices models/part/v1_safe/*.gcode models/part/v2_bal/*.gcode models/part/v3_fast/*.gcode
 python scripts/u1 check-gcode models/part/v2_bal/plate_1.gcode
 python scripts/u1 printer status|snapshot|upload|preflight|start ...
@@ -185,7 +187,7 @@ Yes. `u1 doctor` checks your PC upfront: if you don't have a 16–24 GB NVIDIA G
 Once you approve the 3D model, the agent confirms which slicer you use (**Snapmaker Orca, OrcaSlicer, Bambu Studio, PrusaSlicer, Cura**), checks the official documentation for that slicer's exact setting names, and proposes **3 variants** (*Maximum Safety & Detail*, *Balanced*, *Fast & Material-Saving*). On CLI-capable slicers, `u1 slice --set` + `u1 check-gcode` + `u1 compare-slices` compute real print time and filament grams for all 3 variants.
 
 **Does this work only with Snapmaker U1, or also Bambu Lab, Prusa, Creality, Voron, Elegoo, and Anycubic?**  
-It was built first on Snapmaker U1 (full native 4-toolhead `T0–T3` support) and adapts via `.u1/profile.json` to **Bambu Lab (P1/X1/A1/H2D AMS), Prusa (MK4/Core One/MINI/XL), Creality (K1/K2/Ender-3 V3), Voron 2.4, generic Klipper/Moonraker (Elegoo Neptune 4, QIDI, Sovol)**, and any Marlin/FDM printer (`fdm-generic`).
+It started on Snapmaker U1 (full native 4-toolhead `T0–T3` support) and adapts via `.u1/profile.json` and per-machine local `.u1/printers/<key>/notes.md` to any FDM printer. Built-in presets provide starting templates (`snapmaker-u1`, `bambu-p1-x1`, `prusa-mk4`, `ender3-v3`, `voron-24-300`, `klipper-generic`, `fdm-generic`), while your agent verifies exact variants, volumes, nozzles, and slicers from current official manufacturer documentation instead of relying on stale static tables.
 
 **Can the AI damage my 3D printer by writing bad G-code?**  
 No. The toolkit forbids hand-written G-code or invented STL vertices. Real G-code comes only from your official slicer, LAN uploads always force `print=false`, `u1 check-gcode` validates temperatures, tool limits, `NaN`, and full-height bed bounds, and Level 2 hard-blocks printing in Python until `preflight` passes and you type `START PRINT`.

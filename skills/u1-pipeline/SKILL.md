@@ -42,7 +42,7 @@ python scripts/u1 doctor
 Leggi `capabilities` in `u1 doctor` per verificare subito cosa supporta questo PC: **AI 3D locale** (GPU/VRAM), **CAD** (`OpenSCAD` / `build123d`) per creare o modificare geometrie, **pipeline di verifica/correzione immagini e mesh** (`preview`, `dfam`, `mesh`, `eval`, `mv-check`), **Hyper3D Rodin MCP / CLI** e **slicer installati**.
 Per il solo [confronto privato](../image-to-3d/SKILL.md#confronto-di-una-replica) usa direttamente `u1 compare-views`. Per il [pacchetto marketplace](../publishing-marketplace/SKILL.md) usa `u1 publish-pack` in una cartella separata. Nessuno dei due è un caso di `route`.
 
-Se `profile.configured` è `false`, esegui `configuring-printer` prima di progettare.
+Esegui sempre [configuring-printer](../configuring-printer/SKILL.md) (`u1 discover` → `u1 profile list` / `u1 profile show`) prima di progettare: conferma la stampante attiva, leggi `notes.md` (inizializzando un vecchio `default` con `u1 profile use default` se `notes_exists` è `false`) e verifica ugello, materiale e slicer reali.
 Dopo il colloquio, esegui `python scripts/u1 route CASO` (aggiungendo `--views 3|4`, `--engine trellis2|pixal3d|pixal3d-mv|direct3d|rodin-mcp|fal-meshy` e `--need-slice` se servono stime di tempo/grammi o Livello 1/2).
 - Per ricostruire fotografie senza GPU locale adeguata o generare una scultura complessa proponi onestamente [rodin-mcp](../rodin-mcp/SKILL.md) (guidando setup/login OAuth se manca e chiedendo sempre il consenso sul piano dettagliato prima di generare).
 - Se `ready` è `true` e non ci sono `missing_actions` bloccanti → presenta il piano di azione all'utente e, dopo consenso, procedi.

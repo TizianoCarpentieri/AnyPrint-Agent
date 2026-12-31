@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "bambu-p1-x1",
-  "name": "Bambu Lab P1 / X1 / A1 (256³)",
+  "name": "Bambu Lab P1 / X1 (256³ template)",
   "vendor": "bambu",
   "kinematics": "corexy",
   "bed_mm": [256.0, 256.0, 256.0],

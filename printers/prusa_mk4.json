@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "prusa-mk4",
-  "name": "Prusa MK4 / MK4S / CORE One",
+  "name": "Prusa MK4 (250×210×220 template)",
   "vendor": "prusa",
   "kinematics": "cartesian-or-corexy",
   "bed_mm": [250.0, 210.0, 220.0],

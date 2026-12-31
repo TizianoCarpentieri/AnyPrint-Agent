@@ -57,20 +57,21 @@ I wrapper `scripts/bootstrap.ps1` (Windows) e `scripts/bootstrap.sh` (macOS/Linu
 
 ## 3. Variabili d'Ambiente (`.env`)
 
-Tutti i parametri principali possono vivere in `.u1/profile.json` (gestito da `u1 init` e `u1 profile set`). Le variabili `.env` restano supportate come override o credenziali:
+Tutti i parametri principali possono vivere in `.u1/profile.json` (gestito da `u1 init` e `u1 profile set`). Le variabili globali `PRINTER_*`, `SNAPMAKER_U1_*`, `SLICER_BIN`, `ORCA_SLICER_BIN` e `U1_ORCA_*` si applicano **solo al profilo legacy `default`** (sono isolate dalle stampanti nominate con `--key`). Tutti i sottoprocessi esterni del toolkit ricevono un ambiente sanitizzato privo di chiavi API non richieste.
 
 | Variabile | Alias legacy U1 | Ruolo |
 | --- | --- | --- |
-| `PRINTER_HOST` | `SNAPMAKER_U1_HOST` | IP o hostname Moonraker |
-| `PRINTER_PORT` | `SNAPMAKER_U1_PORT` | Porta Moonraker (default `7125`; vuota non causa crash) |
-| `PRINTER_API_KEY` | `SNAPMAKER_U1_API_KEY` | API key Moonraker opzionale |
-| `PRINTER_CAMERA_URL` | — | URL snapshot camera fresco |
+| `ANYPRINT_<CHIAVE>_API_KEY` | — | API key Moonraker isolata per una stampante nominata (es. `ANYPRINT_LAB_A_API_KEY` per `--key lab-a`) |
+| `PRINTER_HOST` | `SNAPMAKER_U1_HOST` | IP o hostname Moonraker (solo profilo legacy `default`; per chiavi nominate usare `u1 profile set --host`) |
+| `PRINTER_PORT` | `SNAPMAKER_U1_PORT` | Porta Moonraker (solo legacy `default`; default `7125`, vuota non causa crash) |
+| `PRINTER_API_KEY` | `SNAPMAKER_U1_API_KEY` | API key Moonraker opzionale (solo profilo legacy `default`) |
+| `PRINTER_CAMERA_URL` | — | URL snapshot camera fresco (solo profilo legacy `default`) |
 | `OPENSCAD_PATH` | — | Override binario OpenSCAD |
-| `BLENDER_BIN` / `BLENDER_PATH` | — | Percorso assoluto di `blender.exe` / `Blender` (rilevato da `u1 doctor` e dal plugin ufficiale Antigravity Blender MCP; su Windows `doctor` rileva anche `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\`) |
+| `BLENDER_BIN` / `BLENDER_PATH` | — | Percorso assoluto di `blender.exe` / `Blender` (rilevato da `u1 doctor` e dal plugin ufficiale Antigravity Blender MCP; su Windows `doctor` controlla `%LOCALAPPDATA%\AnyPrintAgent\apps\Blender\` con fallback retrocompatibile su `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\`) |
 | `U1_TRELLIS_BIN` | — | CLI trellis.cpp di fiducia alternativo, percorso assoluto. Viene eseguito con `--help` anche da doctor |
-| `FAL_KEY` | — | Chiave facoltativa per fal.ai. Solo in ambiente o `.env` ignorato da Git |
-| `SLICER_BIN` | `ORCA_SLICER_BIN` | Override binario slicer |
-| `U1_ORCA_MACHINE` / `PROCESS` / `FILAMENT` | — | Profili flattened per `u1 slice` |
+| `FAL_KEY` | — | Chiave facoltativa per fal.ai. Solo in ambiente o `.env` ignorato da Git; passata esclusivamente al worker cloud opt-in |
+| `SLICER_BIN` | `ORCA_SLICER_BIN` | Override binario slicer (solo profilo legacy `default`; per chiavi nominate usare `u1 profile set --slicer-bin`) |
+| `U1_ORCA_MACHINE` / `PROCESS` / `FILAMENT` | — | Profili flattened per `u1 slice` (solo profilo legacy `default`) |
 
 ## 4. Pack su richiesta
 
@@ -139,6 +140,6 @@ La licenza della repository non copre automaticamente modelli o servizi. Verific
 - **Verificati (agg. 2026-12-26):** Blender **5.2.6 LTS** portable in `%LOCALAPPDATA%\AgentStampanteU1\apps\Blender\` + `BLENDER_PATH`, build/installazione CLI dell'estensione ufficiale **Blender Lab MCP `v1.0.3`** (`bl_ext.user_default.mcp`, `use_online_access = True`, auto-start), plugin ufficiale Antigravity `antigravity-plugins-official/plugin/blender` e rilevamento automatico in `u1 doctor` (`capabilities.blender` / `capabilities.blender_mcp`).
 - **Ancora aperto al collaudo:** `--multiview` a `1536` e sweep ad alto numero di step (`30–50`), pre-processing fotografico anti-layer-line FDM + normal maps (`Hi3DGen` / `StableNormal` / 2DGS-NeuS2), API cloud `fal-meshy` reale opt-in e stampa fisica su macchina. Mantieni privati input e credenziali.
 
-## Local printer library
+## 6. Libreria locale delle stampanti
 
-Named profiles need only a writable local `.u1/` folder. Choose a unique key for each physical printer. The agent needs access to the manufacturer's current documents or local copies for model-specific advice. Networking is optional for file preparation. Keep setup notes, print outcomes and credentials out of Git. See [printer setup](../skills/configuring-printer/SKILL.md) for the multi-printer workflow.
+I profili nominati richiedono solo una cartella locale `.u1/` scrivibile (già ignorata da Git). Assegna una chiave univoca a ogni stampante fisica (`--key`). L'agente verifica i manuali ufficiali correnti del produttore (o copie locali fornite dall'utente) per indicazioni specifiche di modello, ugello e materiale, senza dipendere da grandi database statici obsoleti. La rete è opzionale per la preparazione dei file (Livello 0). Mantieni note, esiti di stampa, snapshot e credenziali fuori da Git. Vedi [configurazione stampanti](../skills/configuring-printer/SKILL.md) per il flusso multi-stampante.
