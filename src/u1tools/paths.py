@@ -311,6 +311,7 @@ def which_slicer(
     configured_bin: str | None = None,
     *,
     cli_only: bool = False,
+    strict: bool = False,
 ) -> tuple[str | None, Path | None]:
     """Resolve the best matching slicer binary (respecting explicit config first)."""
     if configured_bin:
@@ -326,6 +327,8 @@ def which_slicer(
         if not cli_only or info["cli_slice_capable"]:
             return preferred_type, Path(info["path"])
 
+    if strict:
+        return None, None
     priority = ("snapmaker-orca", "orcaslicer", "bambu-studio", "prusaslicer", "cura")
     for stype in priority:
         if stype in detected:

@@ -21,6 +21,8 @@ from u1tools.profile import (
     VALID_SLICERS,
     PrinterProfile,
     default_tool_labels,
+    inventory,
+    printer_key,
     list_presets,
     load_preset,
     load_profile,
@@ -46,10 +48,9 @@ def discover(root: Path | None = None) -> dict[str, Any]:
     presets = list_presets(base)
     flattened = _find_local_flattened_profiles(base)
 
-    recommended_slicer = next(
-        (k for k in ("snapmaker-orca", "orcaslicer", "bambu-studio", "prusaslicer", "cura") if k in slicers),
-        None,
-    )
+    saved = inventory(base)
+    selected = profile.slicer["type"] if configured else None
+    recommended_slicer = selected if selected in slicers else None
     quick_options = [
         {
             "mode": "quick-snapmaker-u1",
@@ -68,6 +69,8 @@ def discover(root: Path | None = None) -> dict[str, Any]:
         },
     ]
 
+    for option in quick_options:
+        option["command"] += " --key KEY"
     return {
         "ok": True,
         "tool": "u1-discover",
@@ -80,18 +83,19 @@ def discover(root: Path | None = None) -> dict[str, Any]:
         "profile": {
             "configured": configured,
             "path": str(ppath),
-            "active_id": profile.id,
-            "active_name": profile.name,
-            "backend": profile.backend.get("type"),
+            "active_id": profile.id if configured else None,
+            "active_name": profile.name if configured else None,
+            "backend": profile.backend.get("type") if configured else None,
             "autonomy_level": profile.autonomy_level,
         },
         "presets": presets,
         "flattened_profiles": flattened,
         "quick_options": quick_options,
+        "library": saved,
         "hint": (
-            "Profile already configured. Proceed with CAD or run `u1 profile set` to adjust settings."
-            if configured
-            else "No `.u1/profile.json` yet. Offer the user Quick Mode (pick a preset) or Guided Mode (3-4 short questions), then run `u1 init`."
+            "Confirm the target printer for this job. Read its private notes or use u1 profile use KEY."
+            if configured else "Ask which FDM printer(s) the user owns. Verify the exact variant and slicer "
+            "from official sources before running u1 init --preset ID --key KEY."
         ),
     }
 
@@ -99,7 +103,9 @@ def discover(root: Path | None = None) -> dict[str, Any]:
 def init_profile(
     *,
     root: Path | None = None,
-    preset: str = "snapmaker-u1",
+    preset: str,
+    key: str | None = None,
+    materials: list[str] | None = None,
     name: str | None = None,
     bed: str | None = None,
     safe_bed: str | None = None,
@@ -120,7 +126,19 @@ def init_profile(
     base = root or repo_root()
     load_dotenv(base)
     try:
+        saved = inventory(base)
+        if key is not None:
+            key = printer_key(key)
+            if key == "default" or key in {entry["key"] for entry in saved["printers"]}:
+                raise ValueError("Reserved or existing printer key. Use profile use KEY or choose another key.")
+        elif saved["printers"]:
+            raise ValueError("Use --key KEY to add another printer or profile set to edit the active one.")
         prof = load_preset(preset, base)
+        if key:
+            prof.key = key
+            write_dotenv = False
+        if materials:
+            prof.materials = materials
     except Exception as exc:
         return {"ok": False, "tool": "u1-init", "error": str(exc)}
 
@@ -147,11 +165,6 @@ def init_profile(
 
         if slicer:
             prof.slicer["type"] = slicer
-        elif prof.slicer.get("type") not in detected_slicers and detected_slicers:
-            # Prefer preset's slicer if installed; otherwise keep preset type unless generic.
-            if prof.id in {"fdm-generic", "klipper-generic"}:
-                best = next(iter(detected_slicers))
-                prof.slicer["type"] = best
 
         if slicer_bin:
             prof.slicer["bin"] = str(Path(slicer_bin).expanduser())
@@ -188,7 +201,7 @@ def init_profile(
         try:
             from u1tools.profiles_flatten import sync_profiles
 
-            flatten_report = sync_profiles(root=base, profile=prof)
+            flatten_report = sync_profiles(root=base, profile=prof, save_to_profile=False)
             if flatten_report.get("ok"):
                 if flatten_report.get("machine"):
                     prof.slicer["machine_profile"] = flatten_report["machine"]
@@ -228,6 +241,7 @@ def init_profile(
         "ok": True,
         "tool": "u1-init",
         "path": str(saved_path),
+        "library": inventory(base),
         "profile": prof.to_dict(),
         "env_updated": sorted(env_updates.keys()),
         "flatten": flatten_report,
@@ -246,7 +260,9 @@ def main_discover(argv: list[str] | None = None) -> int:
 
 def main_init(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="u1 init", description="Configure active printer profile (.u1/profile.json)")
-    p.add_argument("--preset", default="snapmaker-u1", help="Preset id from printers/ (e.g. snapmaker-u1, klipper-generic, fdm-generic)")
+    p.add_argument("--key", help="Unique local printer key, e.g. lab-left")
+    p.add_argument("--material", action="append", help="Available material (repeatable)")
+    p.add_argument("--preset", required=True, help="Preset id from printers/ (e.g. snapmaker-u1, klipper-generic, fdm-generic)")
     p.add_argument("--name", default=None, help="Custom display name")
     p.add_argument("--bed", default=None, help="Nominal build volume X,Y,Z in mm (e.g. 220,220,250)")
     p.add_argument("--safe-bed", default=None, help="Safe build volume X,Y,Z in mm")
@@ -267,6 +283,8 @@ def main_init(argv: list[str] | None = None) -> int:
     return emit(
         init_profile(
             preset=args.preset,
+            key=args.key,
+            materials=args.material,
             name=args.name,
             bed=args.bed,
             safe_bed=args.safe_bed,

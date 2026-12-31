@@ -3,7 +3,10 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
 import os
+import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +17,14 @@ from u1tools.paths import load_dotenv, repo_root, safe_int
 PROFILE_REL_PATH = Path(".u1") / "profile.json"
 VALID_BACKENDS = ("none", "moonraker-u1", "moonraker-generic")
 VALID_SLICERS = ("snapmaker-orca", "orcaslicer", "bambu-studio", "prusaslicer", "cura", "none")
+
+
+def printer_key(value: str) -> str:
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", value) or re.fullmatch(
+        r"con|prn|aux|nul|com[0-9]|lpt[0-9]", value
+    ):
+        raise ValueError("Use a short lowercase printer key (e.g. lab-left).")
+    return value
 
 
 def default_tool_labels(extruders: int, *, vendor: str = "generic") -> list[dict[str, str]]:
@@ -71,6 +82,11 @@ class PrinterProfile:
     )
     autonomy_level: int = 0
     docs: str = "printers/snapmaker_u1.md"
+    # Empty on legacy single-printer installations. The preset id is not a machine identity.
+    key: str = ""
+
+    def slicer_env(self, name: str) -> str:
+        return "" if self.key else os.environ.get(name, "").strip()
 
     def valid_tools(self) -> tuple[str, ...]:
         return tuple(f"T{i}" for i in range(max(1, int(self.extruders))))
@@ -89,17 +105,19 @@ class PrinterProfile:
 
     def effective_host(self) -> str:
         host = str(self.backend.get("host") or "").strip()
-        if host:
+        if host or self.key:
             return host
         return (os.environ.get("PRINTER_HOST") or os.environ.get("SNAPMAKER_U1_HOST") or "").strip()
 
     def effective_port(self) -> int:
         env_port = os.environ.get("PRINTER_PORT") or os.environ.get("SNAPMAKER_U1_PORT")
-        if env_port and env_port.strip():
+        if not self.key and env_port and env_port.strip():
             return safe_int(env_port, 7125)
         return safe_int(self.backend.get("port"), 7125)
 
     def effective_api_key(self) -> str:
+        if self.key:
+            return os.environ.get(self.backend["api_key_env"], "").strip()
         key_env = str(self.backend.get("api_key_env") or "PRINTER_API_KEY").strip()
         for name in (key_env, "PRINTER_API_KEY", "SNAPMAKER_U1_API_KEY"):
             val = os.environ.get(name, "").strip()
@@ -109,13 +127,14 @@ class PrinterProfile:
 
     def effective_camera_url(self) -> str:
         url = str(self.backend.get("camera_snapshot_url") or "").strip()
-        if url:
+        if url or self.key:
             return url
         return os.environ.get("PRINTER_CAMERA_URL", "").strip()
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
+            "key": self.key,
             "id": self.id,
             "name": self.name,
             "vendor": self.vendor,
@@ -143,6 +162,7 @@ class PrinterProfile:
     def from_dict(cls, data: dict[str, Any]) -> PrinterProfile:
         base = cls()
         raw = dict(data)
+        key = printer_key(raw["key"]) if raw.get("key") else ""
         extruders = max(1, safe_int(raw.get("extruders"), base.extruders))
         vendor = str(raw.get("vendor") or base.vendor)
         nozzle = float(raw.get("nozzle_mm", base.nozzle_mm))
@@ -154,6 +174,10 @@ class PrinterProfile:
         safe_bed = [float(x) for x in (raw.get("safe_bed_mm") or [max(10.0, b - 15.0) for b in bed])]
         if len(safe_bed) != 3:
             raise ValueError("safe_bed_mm must have exactly 3 numeric values [X, Y, Z]")
+        if any(not math.isfinite(v) or v <= 0 for v in [*bed, *safe_bed, nozzle]):
+            raise ValueError("Bed and nozzle dimensions must be finite and positive.")
+        if any(s > b for s, b in zip(safe_bed, bed)):
+            raise ValueError("Safe volume exceeds the build volume.")
 
         tool_labels = raw.get("tool_labels")
         if not isinstance(tool_labels, list) or len(tool_labels) < extruders:
@@ -174,12 +198,15 @@ class PrinterProfile:
         if btype not in VALID_BACKENDS:
             raise ValueError(f"unsupported backend.type '{btype}'; expected one of {VALID_BACKENDS}")
         backend["type"] = btype
+        if key:
+            backend["api_key_env"] = "ANYPRINT_" + key.upper().replace("-", "_") + "_API_KEY"
 
         autonomy = safe_int(raw.get("autonomy_level"), 0)
         if autonomy not in (0, 1, 2):
             raise ValueError(f"autonomy_level must be 0, 1, or 2; got {autonomy}")
 
         return cls(
+            key=key,
             schema_version=safe_int(raw.get("schema_version"), 1),
             id=str(raw.get("id") or base.id),
             name=str(raw.get("name") or base.name),
@@ -278,10 +305,67 @@ def load_profile(root: Path | None = None, *, explicit_path: Path | None = None)
     return PrinterProfile(), False, p
 
 
-def save_profile(profile: PrinterProfile, root: Path | None = None, *, explicit_path: Path | None = None) -> Path:
-    p = explicit_path.resolve() if explicit_path else profile_path(root)
+def _write(p: Path, content: str) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(profile.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with tempfile.NamedTemporaryFile(dir=p.parent, delete=False, mode="w", encoding="utf-8") as f:
+        f.write(content)
+    Path(f.name).replace(p)
+
+
+def _read_saved(folder: Path) -> PrinterProfile:
+    key = printer_key(folder.name)
+    data = json.loads((folder / "profile.json").read_text(encoding="utf-8"))
+    required = {"id", "name", "bed_mm", "nozzle_mm", "slicer", "backend", "autonomy_level"}
+    if not isinstance(data, dict) or not required.issubset(data) or (data.get("key") or "default") != key:
+        raise ValueError(f"Invalid printer record for {key}")
+    return PrinterProfile.from_dict(data)
+
+
+def inventory(root: Path) -> dict[str, Any]:
+    active, configured, path = load_profile(root)
+    folder = path.parent / "printers"
+    current = (active.key or "default") if configured else None
+    profiles = {current: active} if current else {}
+    for saved in sorted(folder.glob("*/profile.json")):
+        if saved.parent.name != current:
+            profiles[saved.parent.name] = _read_saved(saved.parent)
+    return {
+        "active": current,
+        "index": str(folder / "INDEX.md"),
+        "printers": [
+            {"key": key, "name": item.name, "preset": item.id, "slicer": item.slicer["type"],
+             "nozzle_mm": item.nozzle_mm, "materials": item.materials,
+             "notes": str(folder / key / "notes.md")}
+            for key, item in profiles.items()
+        ],
+    }
+
+
+def save_profile(profile: PrinterProfile, root: Path | None = None, *, explicit_path: Path | None = None) -> Path:
+    base = root or repo_root()
+    p = explicit_path.resolve() if explicit_path else profile_path(base)
+    data = json.dumps(profile.to_dict(), indent=2, ensure_ascii=False) + "\n"
+    if explicit_path:
+        _write(p, data)
+        return p
+    folder = p.parent / "printers"
+    if p.is_file():
+        previous, _, _ = load_profile(base)
+        if previous.key != profile.key:
+            # Archive the latest active file, including edits made outside this CLI.
+            _write(folder / (previous.key or "default") / "profile.json", p.read_text(encoding="utf-8"))
+    _write(p, data)
+    listing = inventory(base)
+    lines = ["# AnyPrint Agent", "", f"Active: {listing['active']}", ""]
+    for item in listing["printers"]:
+        key = item["key"]
+        notes = Path(item["notes"])
+        if not notes.exists():
+            _write(notes, "# Printer notes\n\n## Model and hardware\n\n## Official sources and dates\n\n"
+                   "## Slicer and materials\n\n## Print results\n\n## Open questions\n")
+        name = " ".join(item["name"].split())
+        lines.append(f"- [{key}]({key}/notes.md) · {name} · {item['nozzle_mm']:g} mm · {item['slicer']}")
+    _write(folder / "INDEX.md", "\n".join(lines) + "\n")
     return p
 
 
@@ -301,10 +385,13 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="u1 profile")
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("show", help="show active printer profile")
+    sub.add_parser("list", help="list saved printers and their private notes")
+    sub.add_parser("use", help="activate a saved printer").add_argument("key")
     sub.add_parser("list-presets", help="list built-in printer presets")
 
     s = sub.add_parser("set", help="update fields on the active printer profile")
     s.add_argument("--name", default=None)
+    s.add_argument("--material", action="append", help="replace material list (repeatable)")
     s.add_argument("--bed", default=None, help="X,Y,Z in mm (e.g. 220,220,250)")
     s.add_argument("--safe-bed", default=None, help="X,Y,Z safe box in mm")
     s.add_argument("--extruders", type=int, default=None)
@@ -323,7 +410,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "list-presets":
         return emit({"ok": True, "tool": "u1-profile", "presets": list_presets(root)})
 
-    profile, configured, ppath = load_profile(root)
+    try:
+        if args.action == "list":
+            return emit({"ok": True, "tool": "u1-profile", **inventory(root)})
+        profile, configured, ppath = load_profile(root)
+        if args.action == "use":
+            key = printer_key(args.key)
+            if not configured or key != (profile.key or "default"):
+                profile = _read_saved(ppath.parent / "printers" / key)
+            save_profile(profile, root)
+            return emit({"ok": True, "tool": "u1-profile", **inventory(root)})
+        if args.action == "set" and not configured:
+            raise ValueError("Choose a printer with u1 init --preset ID first.")
+    except (ValueError, OSError, TypeError) as exc:
+        return emit({"ok": False, "tool": "u1-profile", "error": str(exc)})
     if args.action == "show":
         return emit(
             {
@@ -341,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     try:
+        if args.material:
+            profile.materials = args.material
         if args.name is not None:
             profile.name = args.name
         if args.bed is not None:
@@ -359,7 +461,12 @@ def main(argv: list[str] | None = None) -> int:
             profile.max_nozzle_temp = args.max_nozzle_temp
         if args.max_bed_temp is not None:
             profile.max_bed_temp = args.max_bed_temp
-        if args.slicer is not None:
+        if (args.slicer and args.slicer != profile.slicer["type"]) or (profile.key and (
+            args.nozzle is not None or args.material or args.bed or args.extruders or args.slicer_bin
+        )):
+            profile.slicer.update(machine_profile="", process_profile="", filament_profiles=[])
+        if args.slicer is not None and args.slicer != profile.slicer["type"]:
+            profile.slicer["bin"] = ""
             profile.slicer["type"] = args.slicer
         if args.slicer_bin is not None:
             profile.slicer["bin"] = args.slicer_bin
@@ -373,6 +480,8 @@ def main(argv: list[str] | None = None) -> int:
             profile.backend["camera_snapshot_url"] = args.camera_url.strip()
         if args.autonomy is not None:
             profile.autonomy_level = args.autonomy
+        if profile.autonomy_level and profile.backend["type"] == "none":
+            raise ValueError("LAN control requires a configured network backend.")
         validated = PrinterProfile.from_dict(profile.to_dict())
     except Exception as exc:
         return emit({"ok": False, "tool": "u1-profile", "error": str(exc)})

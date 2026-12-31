@@ -30,6 +30,7 @@ def open_in_slicer(path: Path, *, slicer_type: str | None = None) -> dict:
         wanted = None
     found_type, binary = which_slicer(
         preferred_type=wanted,
+        strict=bool(profile.key or slicer_type),
         configured_bin=None if slicer_type else profile.slicer.get("bin"),
     )
     if binary is None:

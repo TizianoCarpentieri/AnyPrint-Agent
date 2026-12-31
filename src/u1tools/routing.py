@@ -228,11 +228,17 @@ def _collect_missing_actions(
                         dry_run_command="python scripts/u1 setup-pack ai3d-local --dry-run",
                     ))
 
-    if need_slice and not tiers.get("slicing", False):
+    if need_slice and profile.get("configured") and not tiers.get("slicing", False):
         slicer = status.get("slicer")
         profile_id = str(profile.get("id") or "snapmaker-u1").lower()
-        preferred = "snapmaker-orca" if "snapmaker" in profile_id else "orcaslicer"
-        if isinstance(slicer, dict) and slicer.get("cli_slice_capable"):
+        preferred = profile.get("slicer_type") or ("snapmaker-orca" if "snapmaker" in profile_id else "orcaslicer")
+        if preferred not in ("snapmaker-orca", "orcaslicer", "bambu-studio"):
+            actions.append(_action(
+                "slicer_manual", "Use the selected slicer GUI",
+                "Read time and grams in the GUI or agree on a compatible CLI slicer first.",
+                "python scripts/u1 profile show", "0 MB", requires_confirmation=False,
+            ))
+        elif isinstance(slicer, dict) and slicer.get("cli_slice_capable"):
             actions.append(_action(
                 "slicer_profiles",
                 "Flatten local slicer JSON profiles",
@@ -240,6 +246,11 @@ def _collect_missing_actions(
                 "python scripts/u1 profiles sync",
                 "0 MB (local profile sync)",
                 dry_run_command="python scripts/u1 profiles list",
+            ))
+        elif preferred == "bambu-studio":
+            actions.append(_action(
+                "slicer", "Locate Bambu Studio", "Check the selected slicer path before slicing.",
+                "python scripts/u1 discover", "0 MB", requires_confirmation=False,
             ))
         else:
             actions.append(_action(
@@ -254,7 +265,7 @@ def _collect_missing_actions(
         actions.append(_action(
             "printer_profile",
             "Configure active printer profile (.u1/profile.json)",
-            "No local printer profile configured yet (defaulting to Snapmaker U1). Run discovery before first design.",
+            "Ask which printer(s) the user owns and confirm the target before design.",
             "python scripts/u1 discover",
             "0 MB (read-only local check)",
             requires_confirmation=False,
@@ -315,7 +326,9 @@ def route(
     missing_actions = _collect_missing_actions(case, status, tier, views, engine, need_slice)
     confirmation_required = any(a["requires_confirmation"] for a in missing_actions)
 
-    if ready and not missing_actions:
+    if not status["profile"]["configured"]:
+        next_hint = "Run u1 discover and follow skills/configuring-printer/SKILL.md before printer-specific work."
+    elif ready and not missing_actions:
         next_hint = "Environment ready for this task. Proceed with the workflow skill."
     elif ready:
         next_hint = (

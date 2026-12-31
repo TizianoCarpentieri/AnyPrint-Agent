@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -118,6 +117,7 @@ def slice_model(
         slicer_type, binary = which_slicer(
             preferred_type=profile.slicer.get("type"),
             configured_bin=profile.slicer.get("bin"),
+            strict=bool(profile.key),
             cli_only=True,
         )
     if binary is None:
@@ -137,11 +137,11 @@ def slice_model(
 
     # Resolve defaults from profile / .env if omitted
     if machine is None:
-        m_cfg = profile.slicer.get("machine_profile") or os.environ.get("U1_ORCA_MACHINE", "").strip()
+        m_cfg = profile.slicer.get("machine_profile") or profile.slicer_env("U1_ORCA_MACHINE")
         if m_cfg:
             machine = Path(m_cfg)
     if process is None:
-        p_cfg = profile.slicer.get("process_profile") or os.environ.get("U1_ORCA_PROCESS", "").strip()
+        p_cfg = profile.slicer.get("process_profile") or profile.slicer_env("U1_ORCA_PROCESS")
         if p_cfg:
             process = Path(p_cfg)
 
@@ -153,9 +153,12 @@ def slice_model(
         if cfg_fils:
             fil_list = [Path(f) for f in cfg_fils if str(f).strip()]
         else:
-            env_f = os.environ.get("U1_ORCA_FILAMENT", "").strip()
+            env_f = profile.slicer_env("U1_ORCA_FILAMENT")
             if env_f:
                 fil_list = _split_filament_args([env_f])
+
+    if profile.key and not (machine and process and fil_list):
+        return {"ok": False, "tool": "u1-slice", "error": "Select machine, process and filament profiles for this printer."}
 
     if len(fil_list) > profile.extruders:
         return {

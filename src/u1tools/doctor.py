@@ -394,10 +394,10 @@ def _is_flattened_json(path: Path) -> bool:
 
 
 def _flattened_profiles_status(root: Path, profile) -> dict[str, Any]:
-    machine = profile.slicer.get("machine_profile") or os.environ.get("U1_ORCA_MACHINE", "").strip()
-    process = profile.slicer.get("process_profile") or os.environ.get("U1_ORCA_PROCESS", "").strip()
+    machine = profile.slicer.get("machine_profile") or profile.slicer_env("U1_ORCA_MACHINE")
+    process = profile.slicer.get("process_profile") or profile.slicer_env("U1_ORCA_PROCESS")
     filaments = list(profile.slicer.get("filament_profiles") or [])
-    env_fil = os.environ.get("U1_ORCA_FILAMENT", "").strip()
+    env_fil = profile.slicer_env("U1_ORCA_FILAMENT")
     if not filaments and env_fil:
         filaments = [env_fil]
 
@@ -433,10 +433,12 @@ def collect(root: Path | None = None) -> dict[str, Any]:
     active_slicer_type, active_slicer_bin = which_slicer(
         preferred_type=profile.slicer.get("type"),
         configured_bin=profile.slicer.get("bin"),
+        strict=bool(profile.key),
     )
     cli_slicer_type, cli_slicer_bin = which_slicer(
         preferred_type=profile.slicer.get("type"),
         configured_bin=profile.slicer.get("bin"),
+        strict=bool(profile.key),
         cli_only=True,
     )
     orca = which_orca()
@@ -486,8 +488,8 @@ def collect(root: Path | None = None) -> dict[str, Any]:
 
     if not profile_configured:
         warnings.append(
-            "Printer profile not configured yet (.u1/profile.json missing; defaulting to Snapmaker U1). "
-            "Run `python scripts/u1 discover` and `python scripts/u1 init` to customize for your printer."
+            "Printer not selected. Compatibility defaults are not detected hardware. "
+            "Run `python scripts/u1 discover` and `python scripts/u1 init --preset ID --key KEY` to customize for your printer."
         )
 
     flattened = _flattened_profiles_status(root, profile)
@@ -593,8 +595,10 @@ def collect(root: Path | None = None) -> dict[str, Any]:
         "profile": {
             "configured": profile_configured,
             "path": str(profile_file),
-            "id": profile.id,
-            "name": profile.name,
+            "key": (profile.key or "default") if profile_configured else None,
+            "slicer_type": profile.slicer["type"] if profile_configured else None,
+            "id": profile.id if profile_configured else None,
+            "name": profile.name if profile_configured else None,
             "bed_mm": profile.bed_mm,
             "extruders": profile.extruders,
             "nozzle_mm": profile.nozzle_mm,

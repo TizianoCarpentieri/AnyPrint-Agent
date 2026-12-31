@@ -33,7 +33,7 @@ Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broke
 
 Open any AI agent with shell and local file access (**Claude Code, Cursor, OpenAI Codex, Google Antigravity, GitHub Copilot, Windsurf, Grok, …**) and paste:
 
-> Use AnyPrint Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/AnyPrint-Agent. Clone it, read `AGENTS.md`, ask before installing dependencies, run `u1 doctor` and `u1 discover`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), ask which printer, nozzle and material I want to use, help me configure the printer, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
+> Use AnyPrint Agent by Tiziano Carpentieri from https://github.com/TizianoCarpentieri/AnyPrint-Agent. Clone it, read `AGENTS.md`, ask before installing dependencies, run `u1 doctor` and `u1 discover`, check what my PC can run locally (CAD, verification, GPU, Rodin MCP, slicer), ask which printers I use, verify their official manuals, remember each setup and help me choose a machine and material for this job, and guide me one question at a time to create a print-ready `.3mf` with 3 slicer optimization variants.
 
 **No pre-installed Python is required** on Windows, macOS, or Linux — the 1-command bootstrap installs `uv`, manages Python 3.12, installs OpenSCAD if needed, and detects your installed slicers automatically.
 
@@ -66,6 +66,21 @@ Start with a description, photos, dimensions or an existing mesh. Your agent use
 
 ---
 
+## Your printers, on this computer
+
+Tell the agent about one printer or a whole workshop. The agent checks manufacturer documentation, confirms changes such as a different nozzle, and keeps dated references and print feedback with each machine. With no web access, it uses supplied manuals or asks for missing facts. The CLI manages local profiles. No central hardware database or background web service is required.
+
+```bash
+python scripts/u1 discover
+python scripts/u1 init --key desk --preset prusa-mk4 --name "Desk" --slicer prusaslicer --material PLA
+python scripts/u1 init --key lab --preset snapmaker-u1 --material PLA --material PETG
+python scripts/u1 profile list
+python scripts/u1 profile use desk
+python scripts/u1 profile show
+```
+
+Use a unique key even for identical machines. The last selected printer is active. The private index is `.u1/printers/INDEX.md`. The agent maintains each printer’s `notes.md` and updates it with confirmed results. Your previous single profile stays available as `default`. Use `profile set` for changes. Named profiles use separate slicer settings and per-machine API key variables, e.g. `ANYPRINT_LAB_API_KEY`. See [setup and source checks](skills/configuring-printer/SKILL.md).
+
 ## Supported Printers & Slicers (Adaptive by Design)
 
 One local profile (`.u1/profile.json`) adapts DfAM geometry limits, multi-material slot mapping, 3MF packaging (`#RRGGBB` + `Metadata/model_settings.config`), and optional Klipper/Moonraker control to the printer you actually own.
@@ -73,9 +88,9 @@ One local profile (`.u1/profile.json`) adapts DfAM geometry limits, multi-materi
 | Printer family | Models & built-in presets (`printers/`) | Integration mode | Compatible slicers |
 | --- | --- | --- | --- |
 | **Snapmaker** | **Snapmaker U1** (`snapmaker_u1.json` + [hardware guide](printers/snapmaker_u1.md), 270³ bed, 4 independent toolheads `T0–T3`, `filament_detect`, `print_task_config`); Artisan, J1, A-series via `fdm-generic` | Native `moonraker-u1` (Levels 0 / 1 / 2) + Slicer-First | Snapmaker Orca, OrcaSlicer |
-| **Klipper / Moonraker** | **Voron 2.4** (`voron_24_300.json`), **Creality K1 / K2 / Ender-3 V3** (`ender3_v3.json`), **Elegoo Neptune 4**, **QIDI**, **Sovol**, any Moonraker host (`klipper_generic.json`) | Dynamic Klipper object discovery (`moonraker-generic`, Levels 0 / 1 / 2) | OrcaSlicer, Snapmaker Orca |
-| **Bambu Lab** | **Bambu Lab P1S / P1P / X1C / X1E / A1 / H2D** (`bambu_p1_x1.json`, AMS multi-color slots) | Slicer-First (Level 0) with 3MF Core + `model_settings.config` | Bambu Studio, OrcaSlicer |
-| **Prusa** | **Prusa MK4 / MK4S / Core One / MINI / XL** (`prusa_mk4.json`) | Slicer-First (Level 0) with 3MF Core + STL fallback | PrusaSlicer, OrcaSlicer |
+| **Klipper / Moonraker** | **Voron 2.4** (`voron_24_300.json`), **Ender-3 V3** (`ender3_v3.json`), other verified Moonraker hosts via `klipper_generic.json` (check firmware and access first) | Dynamic Klipper object discovery (`moonraker-generic`, Levels 0 / 1 / 2) | OrcaSlicer, Snapmaker Orca |
+| **Bambu Lab** | **P1 / X1** starting template (`bambu_p1_x1.json`). Verify model, volume and AMS separately. Use a custom profile for other variants. | Slicer-First (Level 0) with 3MF Core + `model_settings.config` | Bambu Studio, OrcaSlicer |
+| **Prusa** | **MK4** starting template (`prusa_mk4.json`). Check the actual volume and use a custom profile for other variants. | Slicer-First (Level 0) with 3MF Core + STL fallback | PrusaSlicer, OrcaSlicer |
 | **Any other FDM** | **Anycubic**, **Flashforge**, **Marlin**, custom builds (`fdm_generic.json` — set custom X/Y/Z bed & nozzle once) | Slicer-First (Level 0) | OrcaSlicer, PrusaSlicer, Bambu Studio, Snapmaker Orca, Cura |
 
 ---
@@ -124,9 +139,9 @@ python3 scripts/u1 doctor
 ```text
 python scripts/u1 doctor                  # check PC capabilities: GPU, CAD, mesh/image checks, Rodin MCP, slicers
 python scripts/u1 discover                # detect installed slicers, presets, and active printer profile
-python scripts/u1 init --preset snapmaker-u1
-python scripts/u1 init --preset klipper-generic --name "Voron 2.4" --bed 300,300,280 --host 192.168.1.50 --autonomy 1 --auto-flatten
-python scripts/u1 init --preset fdm-generic --bed 220,220,220 --slicer prusaslicer
+python scripts/u1 init --key workshop --preset snapmaker-u1
+python scripts/u1 init --key voron --preset klipper-generic --name "Voron 2.4" --bed 300,300,280 --host 192.168.1.50 --autonomy 1 --auto-flatten
+python scripts/u1 init --key custom --preset fdm-generic --bed 220,220,220 --slicer prusaslicer
 
 python scripts/u1 route cad|mesh|photo|organic [--views 1|3|4] [--engine rodin-mcp|pixal3d-mv|direct3d|...] [--need-slice]
 python scripts/u1 compile part.scad -o part.stl
@@ -150,7 +165,7 @@ python scripts/u1 printer status|snapshot|upload|preflight|start ...
 
 ## Field Status & Verification
 
-- **Automated verification:** 122 offline tests cover routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
+- **Automated verification:** Offline tests cover routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
 - **Real hardware & GPU testing:** Windows RTX 3090 local GPU pipelines (`Pixal3D`, `Pixal3D MV + MapAnything Apache`, `Direct3D-V3`, `fuse-p2`), Hyper3D Rodin MCP `.3mf` handoffs, and real **Snapmaker Orca 2.4.2** CLI/GUI slicing (including automatic crash recovery when `--export-3mf` fails on Windows) are field-tested. Physical print validation across additional non-U1 printers remains ongoing.
 - **Repository map & docs:** [PROJECT_INDEX.md](PROJECT_INDEX.md) · [AGENTS.md](AGENTS.md) · [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) · [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [skills/README.md](skills/README.md).
 

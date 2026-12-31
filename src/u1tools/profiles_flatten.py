@@ -184,7 +184,7 @@ def _default_search_dirs(profile: PrinterProfile) -> list[Path]:
     slicers = detect_slicers()
     dirs: list[Path] = []
     preferred = str(profile.slicer.get("type") or "")
-    ordered = [preferred, *[k for k in slicers if k != preferred]]
+    ordered = [preferred] if profile.key else [preferred, *[k for k in slicers if k != preferred]]
     for stype in ordered:
         info = slicers.get(stype)
         if info:
@@ -264,11 +264,21 @@ def sync_profiles(
     p_queries = [process_query] if process_query else ["0.20", "standard", profile.expected_printer_id_contains or profile.name, nozzle_str]
     f_queries = [filament_query] if filament_query else ["PLA", profile.vendor if profile.vendor != "generic" else "generic", nozzle_str]
 
+    if profile.key:
+        # A nozzle diameter alone is not evidence that a machine preset matches.
+        m_queries = [machine_query or profile.expected_printer_id_contains or profile.name]
+        p_queries = [process_query or profile.expected_printer_id_contains or profile.name]
+        f_queries = [filament_query or profile.materials[0]]
     m_src = _pick_best(entries, "machine", [q for q in m_queries if q])
     p_src = _pick_best(entries, "process", [q for q in p_queries if q])
     f_src = _pick_best(entries, "filament", [q for q in f_queries if q])
 
-    out_dir = base / "profiles" / "local" / _slugify(profile.id)
+    if profile.key and not (m_src and p_src and f_src):
+        return {"ok": False, "tool": "u1-profiles",
+                "error": "Check u1 profiles list and specify --machine, --process and --filament for this printer."}
+
+    out_dir = base / "profiles" / "local"
+    out_dir = out_dir / "printers" / profile.key if profile.key else out_dir / _slugify(profile.id)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     results: dict[str, Any] = {}
@@ -321,7 +331,7 @@ def sync_profiles(
             env_updates["U1_ORCA_PROCESS"] = process_out
         if filament_out:
             env_updates["U1_ORCA_FILAMENT"] = filament_out
-        if env_updates:
+        if env_updates and not profile.key:
             upsert_env(base, env_updates)
 
     ok = bool(machine_out and process_out and filaments_list) and not errors

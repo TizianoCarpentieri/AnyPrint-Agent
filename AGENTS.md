@@ -22,7 +22,9 @@ Follow this order on every new PC or new request:
        - macOS / Linux: `bash scripts/bootstrap.sh --skip-apps`
      - Full default setup (includes OpenSCAD for parametric `.scad` CAD): omit `--skip-apps`.
    - Run `python scripts/u1 doctor` (`scripts/u1` automatically uses `.venv` when present).
-   - If `.u1/profile.json` does not exist yet, follow [skills/configuring-printer/SKILL.md](skills/configuring-printer/SKILL.md) (`python scripts/u1 discover` → Quick or Guided `u1 init`).
+   - Run `python scripts/u1 discover` and follow [configuring-printer](skills/configuring-printer/SKILL.md) before printer-specific work. On first setup ask which printer(s) and exact variants the user has, one question at a time. Installed software and compatibility defaults cannot identify hardware.
+   - Verify each machine, material and slicer using current official documentation. Keep dated sources, settings, outcomes and unknowns in its private notes under `.u1/printers/`. Follow the generated `INDEX.md` there. Never commit private profiles, notes or photos.
+   - When more than one machine is saved, resolve the target for this job. Use `u1 profile use KEY`, check `u1 profile show`, read its notes and repeat doctor and route. A different target invalidates prior fit checks, estimates and approval to start.
 
 2. **Match the user's goal to a route.** Clarify what they want (one question at a time), then run `python scripts/u1 route CASE` (add `--views 3|4`, `--engine fal-meshy`, and `--need-slice` when time/gram estimates or Level 1/2 slicing are needed):
 
@@ -36,7 +38,7 @@ Follow this order on every new PC or new request:
 | `organic` sculpture from words | [creating-organic](skills/creating-organic/SKILL.md) | `u1 concept` → approved 2D → `u1 photo --concept` or Rodin MCP | image tool + photo pack / Rodin MCP |
 
 3. **Gate every missing dependency behind user confirmation.**
-   - If `u1 route` returns `ready: true` and no blocking `missing_actions` → **start working immediately**.
+   - After printer selection, if `u1 route` returns `ready: true` and no blocking `missing_actions` → **start working immediately**.
    - If `missing_actions` is non-empty → **never silently download apps, slicers, or multi-GB AI models, and never trigger paid cloud calls without approval.**
      1. Run any safe `dry_run_command` listed in `missing_actions` first (e.g. `python scripts/u1 setup-pack ai3d-local --dry-run`) to verify hardware/blockers without writing anything.
      2. Explain clearly in the user's language **what is missing**, **why it is needed for their request**, and the **approximate download size / prerequisites** (OpenSCAD, Snapmaker Orca / OrcaSlicer, `build123d`, `mesh-edit`, TRELLIS.2 weights, or `u1 profiles sync`).
@@ -67,7 +69,7 @@ Follow this order on every new PC or new request:
    - **Level 0 — Slicer-First (default):** geometry → PNG previews → DfAM → human review → `models/<name>/part.3mf` + guide + `u1 open`. No printer credentials required.
    - **Level 1 — Slice + Upload:** auto-flattened slicer profiles (`u1 profiles sync`), CLI `u1 slice`, deterministic `u1 check-gcode`, human summary (time/grams), and LAN `u1 printer upload` with `print=false`.
    - **Level 2 — Safety Gate:** everything in Level 1 plus deterministic `u1 printer preflight` (valid G-code, idle printer, matching filament/nozzle, fresh bed camera snapshot) and explicit human confirmation (`START PRINT` or `AVVIA STAMPA`).
-4. **Never assume `T1 = Toolhead 1`.** On 4-toolhead machines (e.g. Snapmaker U1), `T0` = Toolhead 1, `T1` = Toolhead 2, `T2` = Toolhead 3, `T3` = Toolhead 4. Always show both labels.
+4. **Never assume `T1 = Toolhead 1`.** On Snapmaker U1, `T0` = Toolhead 1, `T1` = Toolhead 2, `T2` = Toolhead 3, `T3` = Toolhead 4. Show both labels. For other machines verify the active tool map and distinguish material slots from physical nozzles.
 5. **Verify code changes.** Before closing any code change in `src/` or `scripts/`, run `.venv/Scripts/python.exe -m pytest` (Windows) or `.venv/bin/python -m pytest` (macOS/Linux) from the repository root and confirm all tests pass.
 
 ## Maintenance & continuous learning

@@ -9,7 +9,7 @@ L’utente potrebbe essere un principiante. Lingua semplice, **una domanda per v
 
 ```text
 Richiesta (anche vaga)
-  → Passo 0: se manca `.u1/profile.json`, segui `skills/configuring-printer/SKILL.md` (`u1 discover` → `u1 init`)
+  → Passo 0: segui `skills/configuring-printer/SKILL.md` (`u1 discover` → scegli o configura la macchina → rileggi profilo e note locali)
   → Passo 1 (discovery pezzo): a cosa serve? foto/URL? mm? colori? materiale?
   → ripeti in 3 bullet, attendi conferma
   → u1 route (vedi tabella) e skill del caso

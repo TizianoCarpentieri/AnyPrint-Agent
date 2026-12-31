@@ -7,11 +7,12 @@ Quick map of `AnyPrint Agent` (v0.2.0), an open, harness-agnostic **Agent Toolki
 Every session starts from the same deterministic check:
 
 1. **Check the PC:** run `python scripts/u1 doctor` (if `.venv` does not exist yet, ask the user before running `scripts/bootstrap.ps1 --skip-apps` on Windows or `scripts/bootstrap.sh --skip-apps` on macOS/Linux).
-2. **Route the request:** run `python scripts/u1 route CASE [--views 1|3|4] [--engine trellis2|fal-meshy] [--need-slice]` (add `--need-slice` whenever the user wants print time/gram estimates, slice comparisons, or Level 1/2 slicing).
-3. **Act on `ready` and `missing_actions`:**
+2. **Choose the printer before routing.** Run `python scripts/u1 discover`. Follow [configuring-printer](skills/configuring-printer/SKILL.md) for new printers, multiple machines, undocumented setups or changes. Read the active local notes.
+3. **Route the request:** run `python scripts/u1 route CASE [--views 1|3|4] [--engine trellis2|fal-meshy] [--need-slice]` (add `--need-slice` whenever the user wants print time/gram estimates, slice comparisons, or Level 1/2 slicing).
+4. **Act on `ready` and `missing_actions`:**
    - **`ready: true` and no blocking `missing_actions`** → **start working immediately** with the skill in the table below.
    - **Anything missing (`missing_actions` non-empty)** → run any `dry_run_command` first to check hardware/blockers, **inform the user** in plain words (what is missing, approximate download size, prerequisites), and **wait for explicit OK** before installing OpenSCAD, Snapmaker Orca / OrcaSlicer, `cad`, `mesh-edit`, `ai3d-local`, `ai3d-cloud`, or syncing profiles (`u1 profiles sync`).
-4. **Never download unused tools:** e.g. a `photo` or `mesh` request does not need OpenSCAD; Level 0 `.3mf` handoff does not force a 200 MB slicer download.
+5. **Never download unused tools:** e.g. a `photo` or `mesh` request does not need OpenSCAD; Level 0 `.3mf` handoff does not force a 200 MB slicer download.
 
 See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) for full hardware tiers and the RTX 3090 field checklist.
 
@@ -42,6 +43,8 @@ All routes converge on `preview → dfam → visual approval → handoff`, follo
 
 ## Hardware profiles & printer knowledge (`printers/`)
 
+**Local index** → `.u1/printers/INDEX.md` (created on save, ignored by Git). `u1 profile list` returns keys and note paths. `u1 profile use KEY` selects one physical machine. Its active settings live in `.u1/profile.json` and its source log in `.u1/printers/KEY/notes.md`. A preset may serve several machines. Record personal setup and print history locally. See [profile code](src/u1tools/profile.py) and [switching tests](tests/test_printer_library.py).
+
 | File | Scope |
 | --- | --- |
 | [printers/snapmaker_u1.json](printers/snapmaker_u1.json) · [printers/snapmaker_u1.md](printers/snapmaker_u1.md) | Native Snapmaker U1 profile (270³ bed, 4 independent toolheads `T0–T3`, `moonraker-u1`) |
@@ -54,7 +57,7 @@ All routes converge on `preview → dfam → visual approval → handoff`, follo
 
 | Skill | Purpose |
 | --- | --- |
-| [skills/configuring-printer/SKILL.md](skills/configuring-printer/SKILL.md) | First-session discovery (`u1 discover`) and printer setup (Quick or Guided mode) |
+| [skills/configuring-printer/SKILL.md](skills/configuring-printer/SKILL.md) | Discover, document and switch local printers, materials and slicers |
 | [skills/u1-pipeline/SKILL.md](skills/u1-pipeline/SKILL.md) | Interview → check readiness & route → preview → DfAM → 3MF handoff |
 | [skills/checking-environment/SKILL.md](skills/checking-environment/SKILL.md) | Environment checks (`u1 doctor`), missing-dependency gate, and 1-command bootstrap |
 | [skills/compiling-cad/SKILL.md](skills/compiling-cad/SKILL.md) | OpenSCAD / build123d compile loop with self-healing on stderr |

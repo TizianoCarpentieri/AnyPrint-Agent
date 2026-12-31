@@ -35,21 +35,13 @@ Il livello di autonomia è configurato in `.u1/profile.json` (`autonomy_level`) 
 
 ---
 
-## 2. Discovery Iniziale e "Vestizione" (Prima Sessione)
+## 2. Scelta e memoria della stampante
 
-Procedura dettagliata: **`skills/configuring-printer/SKILL.md`**.
+Prima del lavoro esegui `python scripts/u1 discover` e segui [configuring-printer](../skills/configuring-printer/SKILL.md). Il preset suggerisce valori iniziali. Più macchine possono condividere lo stesso preset e avere ugelli, materiali o slicer diversi. Verifica variante e configurazione con utente e fonti ufficiali.
 
-Prima di progettare il primo pezzo, controlla se `.u1/profile.json` esiste con:
+`u1 init --key CHIAVE --preset ID` aggiunge e attiva una macchina. `u1 profile list` elenca le chiavi. `u1 profile use CHIAVE` salva la configurazione precedente e seleziona quella richiesta. Il profilo singolo preesistente resta accessibile come `default`. Controlla sempre `u1 profile show` prima di procedere. Le schede e l’indice in `.u1/printers/` restano locali. La CLI gestisce i dati e l’indice. L’agente consulta le fonti e aggiorna le note tecniche datate con gli esiti delle stampe.
 
-```bash
-python scripts/u1 discover
-```
-
-Se `profile.configured` è `false`, proponi all'utente due vie (senza gergo tecnico):
-- **Modalità Rapida (1 risposta):** scegli un preset pronto (Snapmaker U1, Klipper generica, Bambu Lab, Prusa, Ender-3 V3, Voron o FDM generica 220³) e si parte subito.
-- **Modalità Guidata (3–4 domande brevi, una per volta):** modello stampante / dimensioni piatto, slicer già installato (proponendo quelli trovati da `u1 discover`), e se vuole fermarsi al file `.3mf` (Livello 0) o collegarla in rete (Livello 1/2).
-
-Salva con `python scripts/u1 init ...` (e `--auto-flatten` se lo slicer supporta CLI).
+Le chiavi nuove isolano host, porta, camera, segreto e profili di slicing. Usa `--host`, `--port`, `--camera-url` sul profilo corretto. Per `lab-a` la variabile privata è `ANYPRINT_LAB_A_API_KEY`. I vecchi valori globali restano per il profilo senza chiave. Riconferma la macchina prima dei comandi LAN. Una nuova destinazione richiede nuovi controlli geometrici, un nuovo slicing e una nuova conferma. Non assegnare strumenti o impostazioni U1 ad altri modelli.
 
 ---
 
@@ -75,7 +67,7 @@ Il generatore propone una forma. Conserva il GLB originale, il seed quando dispo
 
 ```text
 Richiesta utente
-    │  (se manca .u1/profile.json → configuring-printer: discover + init)
+    │  (configuring-printer → discover + scelta della macchina)
     │  (allineamento semplice: funzione, foto/link, mm, colori, materiale)
     ▼
 u1 compile / u1 mesh / u1 photo (anche da concept approvato)

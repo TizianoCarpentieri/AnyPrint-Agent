@@ -17,7 +17,7 @@ python scripts/u1 doctor
 
 - `ok` indica il core. Controlla `tiers` e `u1 route cad|organic|photo|mesh [--views N] [--need-slice]` per la singola attività. `ready` indica le dipendenze disponibili, non la riuscita di una generazione.
 - **Gate prima di ogni download:** se `missing_actions` non è vuoto (OpenSCAD, Snapmaker Orca / OrcaSlicer, `build123d`, `mesh-edit`, pesi `ai3d-local` ~11,1 GB, `ai3d-cloud`, `u1 profiles sync`), esegui prima eventuali `dry_run_command`, informa l'utente in parole semplici su cosa manca e sul peso approssimativo, e **attendi consenso esplicito** prima di installare. Installa solo ciò che serve per la richiesta attuale.
-- `profile.configured: false` → esegui `skills/configuring-printer/SKILL.md` (`u1 discover` → `u1 init`).
+- Prima di usare i limiti macchina segui `skills/configuring-printer/SKILL.md` (`u1 discover` → nuova macchina o `profile use` → verifica le note e il profilo).
 - `errors` non vuoto → **non** generare geometria. Mostra gli errori e indica il bootstrap corretto per l'OS.
 - `warnings` (slicer assente, profili non ancora flattened, host stampante vuoto) → il loop CAD resta pienamente operativo.
 - Nota: `tiers.slicing` è `true` **solo** se esiste uno slicer CLI **e** i profili flattened sono pronti (`u1 profiles sync`).
