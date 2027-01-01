@@ -4,12 +4,39 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-stampante-u1"
-version = "0.3.0"
-description = "AnyPrint Agent — Universal 3D printing AI agent toolkit (Snapmaker U1, Klipper/Moonraker, Slicer-First FDM): multi-printer library, CAD, AI 3D, DfAM, 3MF, validated slicing, safety-gated printing."
+version = "0.3.1"
+description = "AnyPrint Agent by Tiziano Carpentieri — Universal open-source 3D printing AI agent toolkit (local GPU & MCP: Blender Lab MCP, Hyper3D Rodin MCP) with CAD, DfAM, multi-color 3MF, forensic G-code audit, and safety-gated printing."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Tiziano Carpentieri" }]
+keywords = [
+  "3d-printing",
+  "ai-agent",
+  "mcp",
+  "blender-mcp",
+  "rodin-mcp",
+  "anyprint-agent",
+  "tiziano-carpentieri",
+  "openscad",
+  "build123d",
+  "dfam",
+  "3mf",
+  "gcode-audit",
+  "orcaslicer",
+  "bambu-studio",
+  "prusaslicer",
+  "klipper",
+  "moonraker",
+  "snapmaker-u1",
+]
+
+[project.urls]
+Homepage = "https://tizianocarpentieri.github.io/anyprint-agent/"
+Repository = "https://github.com/TizianoCarpentieri/AnyPrint-Agent"
+Documentation = "https://github.com/TizianoCarpentieri/AnyPrint-Agent/blob/main/PROJECT_INDEX.md"
+Changelog = "https://github.com/TizianoCarpentieri/AnyPrint-Agent/blob/main/CHANGELOG.md"
+Issues = "https://github.com/TizianoCarpentieri/AnyPrint-Agent/issues"
 dependencies = [
   "numpy>=2.0",
   "trimesh>=4.5",

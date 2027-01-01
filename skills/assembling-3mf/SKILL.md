@@ -47,9 +47,9 @@ python scripts/u1 handoff -d models/<nome> \
 python scripts/u1 assemble models/<nome>/toolmap.json -o models/<nome>/part.3mf
 ```
 
-## 3MF già dipinti con Color Mixing
+## 3MF già dipinti, multi-colore fine e Color Mixing
 
-Conserva il progetto originale. Un handoff per corpi non garantisce di preservare la pittura per triangolo. Prima di consegnare un modello dipinto, segui i [controlli per Color Mixing](../../docs/KNOWLEDGE.md#3mf-dipinti-e-color-mixing). Conta separatamente le bobine fisiche e le miscele virtuali. Gli ID delle miscele non sono testine aggiuntive. Se manca lo slicer, allega la tabella delle ricette e indica che l'importazione e il primo strato restano da verificare.
+Conserva il progetto originale: un handoff per corpi non preserva la pittura per triangolo (`paint_color`). Prima di consegnare un modello dipinto segui i [controlli per 3MF dipinti](../../docs/KNOWLEDGE.md#3mf-dipinti-e-color-mixing) e la documentazione ufficiale dello slicer attivo (reperita via [configuring-printer](../configuring-printer/SKILL.md)). Conta separatamente bobine fisiche e eventuali miscele virtuali, controlla che non ci siano oggetti duplicati sul piatto (`u1 audit-gcode`), e per **dettagli fini `< 3 × nozzle_mm`** (es. occhi, unghie, intarsi) verifica sempre il risultato sui **percorsi G-code estrusi** (`u1 audit-gcode --macro-box`), non solo sulla mesh. Se manca lo slicer, allega la tabella delle ricette/slot e indica chiaramente quali controlli restano da fare in Preview.
 
 ## Dopo l'handoff
 

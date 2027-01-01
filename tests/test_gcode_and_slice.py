@@ -308,3 +308,85 @@ def test_slice_process_overrides_preserves_base_profile_and_types(tmp_path, monk
     )
     assert bad["ok"] is False and "inherits" in bad["error"]
 
+
+def test_slice_use_project_settings_and_svg_cleanup_and_multi_arity_override(tmp_path, monkeypatch):
+    """--use-project-settings omits --load-settings, runs in out_dir, and cleans stray SVG/ dumps."""
+    model = tmp_path / "project.3mf"
+    with zipfile.ZipFile(model, "w") as z:
+        z.writestr("3D/3dmodel.model", "<model/>")
+        z.writestr("Metadata/project_settings.config", json.dumps({"from": "project"}))
+    fake_bin = tmp_path / "orca-slicer"
+    fake_bin.write_text("stub", encoding="utf-8")
+
+    captured: dict = {}
+
+    class FakeProc:
+        returncode = 0
+        stdout = "ok"
+        stderr = ""
+
+    def fake_run(cmd, **kw):
+        captured["cmd"] = list(cmd)
+        captured["cwd"] = kw.get("cwd")
+        out_dir = Path(cmd[cmd.index("--outputdir") + 1])
+        # Simulate Orca debug SVG/ folder spam inside cwd
+        svg_dir = Path(kw["cwd"]) / "SVG"
+        svg_dir.mkdir(exist_ok=True)
+        (svg_dir / "debug_0.svg").write_text("<svg/>", encoding="utf-8")
+        (out_dir / "plate_1.gcode").write_text(VALID_U1_GCODE, encoding="utf-8")
+        return FakeProc()
+
+    monkeypatch.setattr("u1tools.slice.subprocess.run", fake_run)
+    out_dir = tmp_path / "native_slice"
+    res = slice_model(
+        model,
+        out_dir=out_dir,
+        use_project_settings=True,
+        slicer_bin=fake_bin,
+        profile=PrinterProfile(),
+    )
+    assert res["ok"] is True
+    assert "--load-settings" not in captured["cmd"]
+    assert "--load-filaments" not in captured["cmd"]
+    assert Path(captured["cwd"]) == out_dir.resolve()
+    assert not (out_dir / "SVG").exists()
+
+    # Rejects --use-project-settings when combined with process_overrides
+    bad_mix = slice_model(
+        model,
+        out_dir=tmp_path / "bad_mix",
+        use_project_settings=True,
+        process_overrides={"layer_height": "0.12"},
+        slicer_bin=fake_bin,
+        profile=PrinterProfile(),
+    )
+    assert bad_mix["ok"] is False
+
+    # Preserves 2-element [standard, high_flow] array arity in _coerce_override_value
+    from u1tools.slice import _coerce_override_value  # noqa: E402
+
+    assert _coerce_override_value(["200", "200"], "60") == ["60", "60"]
+    assert _coerce_override_value(["default"], "organic") == ["organic"]
+
+
+def test_detect_slicers_finds_windows_underscore_snapmaker_orca(tmp_path, monkeypatch):
+    """detect_slicers finds official Windows Program Files\\Snapmaker_Orca\\snapmaker-orca.exe."""
+    from u1tools.paths import detect_slicers  # noqa: E402
+
+    pf = tmp_path / "Program Files"
+    exe = pf / "Snapmaker_Orca" / "snapmaker-orca.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("stub", encoding="utf-8")
+
+    monkeypatch.setenv("PROGRAMFILES", str(pf))
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path / "pf86"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setattr("u1tools.paths.shutil.which", lambda _n: None)
+    monkeypatch.setattr("u1tools.paths.user_apps_dirs", lambda: [tmp_path / "apps"])
+
+    found = detect_slicers(use_env=False)
+    assert "snapmaker-orca" in found
+    assert Path(found["snapmaker-orca"]["path"]) == exe
+
+
+

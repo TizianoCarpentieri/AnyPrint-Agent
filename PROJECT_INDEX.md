@@ -1,6 +1,6 @@
 # Entry Map — AnyPrint Agent
 
-Quick map of `AnyPrint Agent` (v0.3.0), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
+Quick map of `AnyPrint Agent` (v0.3.1), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
 
 ## Start here — Decision loop (ready vs. missing)
 
@@ -26,7 +26,7 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) for full hardware tiers and the
 | 1 or 3–4 views / `photo` | [image-to-3d](skills/image-to-3d/SKILL.md) | `u1 photo` | `ai3d-local` (`~11.1 GB`, add `--multiview` for 3–4 views) or opt-in `ai3d-cloud` |
 | Organic / photo via Hyper3D Rodin MCP | [rodin-mcp](skills/rodin-mcp/SKILL.md) | `u1 route photo\|organic --engine rodin-mcp` | Hyper3D Rodin MCP (`https://api.hyper3d.com/api/mcp`, OAuth) or `@hyper3d/cli` |
 | Sculpture from words / `organic` | [creating-organic](skills/creating-organic/SKILL.md) | `u1 concept` → approved image → `u1 photo --concept` or Rodin MCP | agent image tool + photo pack / Rodin MCP |
-| Print estimates & 3 slicer variants (`--need-slice`) | [slicing-orca](skills/slicing-orca/SKILL.md) | `u1 profiles sync` → `u1 slice --set` / `u1 compare-slices` | CLI slicer (`snapmaker-orca` / `orcaslicer`, `~200 MB`) + flattened JSON profiles |
+| Print estimates & 3 slicer variants (`--need-slice`) | [slicing-orca](skills/slicing-orca/SKILL.md) | `u1 profiles sync` → `u1 slice --set` / `u1 audit-gcode` / `u1 compare-slices` | CLI slicer (`snapmaker-orca` / `orcaslicer`, `~200 MB`) + flattened JSON profiles |
 | Offline photo / reference / binary STL comparison | [image-to-3d](skills/image-to-3d/SKILL.md) | `u1 compare-views viste.json -o artifacts/confronto.html` | core, WebGL 2 for STL. Keep the report private. |
 | Marketplace publish pack | [publishing-marketplace](skills/publishing-marketplace/SKILL.md) | `u1 publish-pack` | core (`--etsy-auto-qem` uses `ai3d-local` `post-replay` if present) |
 
@@ -41,7 +41,7 @@ Design routes converge on `preview → dfam → visual approval → handoff`, fo
 | [AGENTS.md](AGENTS.md) | Every session (single root agent file): readiness & consent loop, onboarding, autonomy levels, safety boundaries |
 | [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) | Before generating CAD, slicing, or printer commands: dialogue rules, DfAM defaults, sculpture quality notes, safety, levels 0/1/2 |
 | [README.md](README.md) | Public overview (English), supported printers/slicers, quick start, and field status |
-| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.0` |
+| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.1` |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Environment requirements, tiers, on-demand packs, and RTX 3090 replication details |
 | [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) | Repeatable 6-scenario / 5-metric AI agent evaluation rubric and before/after benchmark procedure |
 | [docs/SCEGLI_PYTHON.md](docs/SCEGLI_PYTHON.md) | Plain-language VS Code Python interpreter guide (Italian) |
@@ -83,5 +83,5 @@ Design routes converge on `preview → dfam → visual approval → handoff`, fo
 - **Bootstrap (zero system Python required):** [scripts/bootstrap.ps1](scripts/bootstrap.ps1) (Windows), [scripts/bootstrap.sh](scripts/bootstrap.sh) (macOS/Linux), [scripts/bootstrap.py](scripts/bootstrap.py) (`--skip-apps`, `--skip-openscad`, `--install-slicer`)
 - **CLI launcher (auto-uses `.venv`):** [scripts/u1](scripts/u1) → [src/u1tools/cli.py](src/u1tools/cli.py)
 - **Backends:** [src/u1tools/backends/](src/u1tools/backends/base.py) (`none_backend`, `moonraker`, `moonraker_u1`)
-- [Router](src/u1tools/routing.py) · [pack installer](src/u1tools/packs.py) · [doctor](src/u1tools/doctor.py) · [mesh](src/u1tools/mesh.py) · [photo orchestration](src/u1tools/photo.py) · [TRELLIS.2](src/u1tools/trellis.py) · [fal worker](src/u1tools/ai3d_cloud.py) · [view comparison](src/u1tools/compare_views.py) · [slice comparison](src/u1tools/compare_slices.py) · [marketplace publish pack (`u1 publish-pack`)](src/u1tools/publish_pack.py) · [P0 evaluator (`u1 eval`)](src/u1tools/eval3d.py) · [P1 cameras](src/u1tools/cameras.py) · [P1 MV consistency (`u1 mv-check`)](src/u1tools/mv_consistency.py) · [P1 Pixal3D MV (`u1 mv-reconstruct`)](src/u1tools/pixal3d_mv.py) · [P1 GPU worker](src/u1tools/pixal3d_mv_worker.py)
+- [Router](src/u1tools/routing.py) · [pack installer](src/u1tools/packs.py) · [doctor](src/u1tools/doctor.py) · [mesh](src/u1tools/mesh.py) · [photo orchestration](src/u1tools/photo.py) · [TRELLIS.2](src/u1tools/trellis.py) · [fal worker](src/u1tools/ai3d_cloud.py) · [view comparison](src/u1tools/compare_views.py) · [forensic G-code audit (`u1 audit-gcode`)](src/u1tools/gcode_audit.py) · [slice comparison](src/u1tools/compare_slices.py) · [marketplace publish pack (`u1 publish-pack`)](src/u1tools/publish_pack.py) · [P0 evaluator (`u1 eval`)](src/u1tools/eval3d.py) · [P1 cameras](src/u1tools/cameras.py) · [P1 MV consistency (`u1 mv-check`)](src/u1tools/mv_consistency.py) · [P1 Pixal3D MV (`u1 mv-reconstruct`)](src/u1tools/pixal3d_mv.py) · [P1 GPU worker](src/u1tools/pixal3d_mv_worker.py)
 - **Tests & Agent Eval** in [tests/](tests/test_cli_e2e.py) include [agent workflows](tests/test_agent_workflows.py), [6-scenario agent eval (`scripts/eval_agent_scenarios.py`)](tests/test_agent_eval.py), [printer library & isolation](tests/test_printer_library.py), [offline comparison](tests/test_compare_views.py), [offline routing](tests/test_routing.py), [geometry](tests/test_mesh.py), [quality](tests/test_art_quality.py), [P0 benchmark evaluator](tests/test_eval3d.py), [P1 cameras & consistency](tests/test_cameras_and_consistency.py), [P1 Pixal3D MV](tests/test_pixal3d_mv.py), [mock cloud](tests/test_ai3d_cloud.py), [slice comparisons](tests/test_compare_slices.py) and [marketplace publish pack](tests/test_publish_pack.py).

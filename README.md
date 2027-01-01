@@ -1,17 +1,18 @@
-# AnyPrint Agent
+# AnyPrint Agent — Universal 3D Printing AI Agent Toolkit (Local & MCP)
 
-**Any idea. Any printer. One AI agent.**
+**Any idea. Any printer. One AI agent — local GPU or MCP.**
 
-AnyPrint Agent, formerly known as snapmaker_AI_Agent, is an open-source AI toolkit for 3D printing created by Tiziano Carpentieri. It is harness-agnostic, learns your printers, understands your materials, and turns your ideas into print-ready 3D models.
+**AnyPrint Agent** *(formerly `snapmaker_AI_Agent`)* is an open-source **3D printing AI agent toolkit** invented and maintained by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)**. Harness-agnostic across **Claude Code, Cursor, OpenAI Codex, Google Antigravity, GitHub Copilot, and Windsurf**, it combines **100% local CPU/GPU workflows** (parametric CAD, offline AI 3D reconstruction, deterministic DfAM, forensic G-code auditing) with **native MCP integrations** (**Blender Lab MCP** and **Hyper3D Rodin MCP**), automatically learns your printers and official slicer docs, and turns ideas or photos into verified, print-ready `.3mf` and G-code across **all FDM 3D printers and slicers**.
 
+[![Release: v0.3.1](https://img.shields.io/badge/Release-v0.3.1-0ea5e9.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%20(via%20uv)-3776AB.svg)](#manual-1-command-install-optional)
 [![OS: Windows | macOS | Linux](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-2ea44f.svg)](#manual-1-command-install-optional)
 [![AI Agents: Claude Code | Cursor | Codex | Antigravity](https://img.shields.io/badge/AI%20Agents-Claude%20Code%20%7C%20Cursor%20%7C%20Codex%20%7C%20Antigravity-7c3aed.svg)](#just-ask-your-ai-agent)
-[![Hyper3D Rodin MCP](https://img.shields.io/badge/MCP-Hyper3D%20Rodin%20Ready-ff6b35.svg)](skills/rodin-mcp/SKILL.md)
-[![Slicers: Snapmaker Orca | OrcaSlicer | Bambu | Prusa | Cura](https://img.shields.io/badge/Slicers-Orca%20%7C%20Bambu%20%7C%20Prusa%20%7C%20Cura-0ea5e9.svg)](#supported-printers--slicers-adaptive-by-design)
+[![MCP: Blender Lab & Hyper3D Rodin](https://img.shields.io/badge/MCP-Blender%20Lab%20%7C%20Hyper3D%20Rodin-ff6b35.svg)](skills/rodin-mcp/SKILL.md)
+[![Slicers: OrcaSlicer | Bambu | Prusa | Cura | Snapmaker Orca](https://img.shields.io/badge/Slicers-OrcaSlicer%20%7C%20Bambu%20%7C%20Prusa%20%7C%20Cura%20%7C%20Snapmaker-0284c7.svg)](#supported-printers--slicers-adaptive-by-design)
 
-<p align="center"><img src="https://tizianocarpentieri.github.io/assets/anyprint-agent-hero.gif" alt="AI Agent for 3D Printing: parametric CAD wireframe deposited layer by layer onto a 3D print bed with automated DfAM laser inspection and multi-color 3MF export." width="760"></p>
+<p align="center"><img src="https://tizianocarpentieri.github.io/assets/anyprint-agent-hero.gif" alt="AnyPrint Agent by Tiziano Carpentieri — Universal 3D Printing AI Agent Toolkit combining local CAD/AI 3D, MCP (Blender Lab MCP & Hyper3D Rodin MCP), deterministic DfAM, multi-color 3MF packaging, and forensic G-code audit." width="760"></p>
 
 Created by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [Website](https://tizianocarpentieri.github.io/anyprint-agent/) · [Changelog](CHANGELOG.md) · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/) · [MIT License](LICENSE) · [Entry Map](PROJECT_INDEX.md)
 
@@ -24,7 +25,7 @@ Asking a raw chatbot to generate an `.stl` or G-code almost always ends in broke
 - **Inspects your PC first (`u1 doctor`):** automatically checks whether your computer has **local AI 3D GPU** capability, **CAD** (`OpenSCAD` / `build123d`) for precision parts and edits, **Blender 5.1+ & official Blender Lab MCP** ([skills/blender-mcp/SKILL.md](skills/blender-mcp/SKILL.md)) for surgical localized mesh fixes, analytical plinths, and keyed splits, **CPU image/mesh verification** (`u1 preview` 7 angles, `u1 dfam`, `u1 mesh`, `u1 eval`, `u1 mv-check`), **Hyper3D Rodin MCP** (`https://api.hyper3d.com/api/mcp`) or `@hyper3d/cli`, and **installed slicers**.
 - **Picks the right engine — never forces a bad local result:** uses parametric **OpenSCAD / build123d CAD** for mechanical parts and dimensional modifications; for organic sculptures, figurines, or photos, supports **local GPU AI 3D** (`Pixal3D`, `Pixal3D MV`, `Direct3D-V3`, `TRELLIS.2`) AND **guided Hyper3D Rodin MCP** (works on any laptop without an NVIDIA GPU — walking you through MCP setup, OAuth login, and an explicit action-plan consent before spending a single credit).
 - **Verifies every model like an engineer:** renders **7 views including `bottom.png`** for visual approval, runs deterministic **DfAM checks** (watertightness, wall thickness scaled to your nozzle, flat bed contact area, overhangs, safe build volume), repairs or adds flat bases without losing detail, and packages compliant single- or multi-color **`.3mf`** files.
-- **Slicer-aware 3-variant print optimization (Docs-First):** asks which slicer you actually use (**Snapmaker Orca, OrcaSlicer, Bambu Studio, PrusaSlicer, Cura**), consults its official documentation, and proposes **3 concrete print variants** — **Maximum Safety & Detail**, **Balanced**, and **Fast & Material-Saving** — comparing **time, reliability, and filament grams** (with real measured estimates via `u1 slice --set` + `u1 check-gcode` + `u1 compare-slices` whenever a CLI slicer is installed).
+- **Slicer-aware optimization & universal forensic G-code audit (Docs-First):** reads the active machine's `.u1/printers/<key>/notes.md` and consults the official documentation of your exact slicer (**OrcaSlicer, Bambu Studio, PrusaSlicer, Cura, Snapmaker Orca**) to compare **3 concrete print variants** — **Maximum Safety & Detail**, **Balanced**, and **Fast & Material-Saving** — using real CLI estimates (`u1 slice --set` / `--use-project-settings` + `u1 compare-slices`) and **layer-by-layer forensic G-code auditing (`u1 audit-gcode`)** that catches floating islands, duplicate overlapping `.3mf` plate items, sub-minimum layers (`< 0.2 × nozzle_mm`), tower collisions, lost support branches, and extruded toolpath defects on fine multi-color details.
 - **Fail-closed safety:** the AI **never** writes G-code or raw STL triangles by hand, never downloads multi-GB packs or spends cloud credits without explicit approval, and never starts a physical print without deterministic `preflight` + human confirmation (`START PRINT`).
 
 ---
@@ -62,7 +63,7 @@ Start with a description, photos, dimensions or an existing mesh. Your agent use
    - **Variant 1 · Maximum Safety & Detail:** finer layer height, 3 walls, conservative full tree/organic supports, hidden rear seam — highest visual and structural success rate.
    - **Variant 2 · Balanced *(Recommended)*:** best trade-off across print time, filament grams, surface finish, and clean support removal.
    - **Variant 3 · Fast & Material-Saving:** faster layer height, light infill/supports verified not to compromise bridges, roofs, or bed adhesion.
-   - When CLI slicing is available (`Snapmaker Orca`, `OrcaSlicer`, `Bambu Studio`), `u1 slice --set KEY=VALUE` + `u1 check-gcode` + `u1 compare-slices` compute real minutes, grams, and Pareto efficiency automatically.
+   - When CLI slicing is available (`OrcaSlicer`, `Bambu Studio`, `Snapmaker Orca`), `u1 slice --set KEY=VALUE` (or `--use-project-settings` on self-contained AMS/MMU/Color Mixing/VLH project `.3mf` files) + `u1 audit-gcode` + `u1 compare-slices` verify zero floating islands, clean Layer 1 tool mapping, real minutes, filament grams, and Pareto efficiency automatically.
 5. **Three Opt-In Autonomy Levels** — stay strictly in **Level 0 (Slicer-First `.3mf`, zero network setup)** or opt into **Level 1 (CLI Slice + LAN Upload `print=false`)** or **Level 2 (Deterministic Safety Gate `preflight` + explicit `START PRINT`)**.
 
 ---
@@ -159,6 +160,8 @@ python scripts/u1 profiles sync           # auto-flatten unambiguous machine+noz
 python scripts/u1 slice models/part/part.3mf -d models/part/v1_safe --set layer_height=0.16 --set wall_loops=3
 python scripts/u1 slice models/part/part.3mf -d models/part/v2_bal  --set layer_height=0.16 --set wall_loops=2
 python scripts/u1 slice models/part/part.3mf -d models/part/v3_fast --set layer_height=0.20 --set wall_loops=2 --set sparse_infill_density=5%
+python scripts/u1 slice models/part/project.3mf -d models/part/native --use-project-settings
+python scripts/u1 audit-gcode models/part/v2_bal/plate_1.gcode --project-3mf models/part/part.3mf --board models/part/audit.png
 python scripts/u1 compare-views viste.json -o artifacts/confronto.html [--auto-orient] [--max-dim 2048] [--lang en|it]
 python scripts/u1 compare-slices models/part/v1_safe/*.gcode models/part/v2_bal/*.gcode models/part/v3_fast/*.gcode
 python scripts/u1 check-gcode models/part/v2_bal/plate_1.gcode
@@ -169,15 +172,23 @@ python scripts/u1 printer status|snapshot|upload|preflight|start ...
 
 ## Field Status & Verification
 
-- **Automated verification:** The offline suite covers multi-printer isolation & switching, replica comparisons, marketplace packaging, routing & Rodin MCP detection, CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override slicing (`u1 slice --set`), G-code validation (`M83`/`E.xxxx`/`G2-G3` full-height `extrusion_bbox`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
-- **Real hardware & GPU testing:** Windows RTX 3090 local GPU pipelines (`Pixal3D`, `Pixal3D MV + MapAnything Apache`, `Direct3D-V3`, `fuse-p2`), Hyper3D Rodin MCP `.3mf` handoffs, and real **Snapmaker Orca 2.4.2** CLI/GUI slicing (including automatic crash recovery when `--export-3mf` fails on Windows) are field-tested. Physical print validation across additional non-U1 printers remains ongoing.
+- **Automated verification:** **178 passing `pytest` tests** + **47 / 47 deterministic AI-agent contract checks** (`scripts/eval_agent_scenarios.py`, `0` safety violations) covering multi-printer isolation & switching, replica comparisons, marketplace packaging, routing & MCP detection (Blender Lab MCP + Hyper3D Rodin MCP), CAD compilation & repair (`examples/hollow_hemisphere.py`, `examples/asymmetric_gear.py`), mesh solidification & STL float32 pinch resolution, 7-view preview & DfAM, P0 pinhole evaluator (`u1 eval`), P1 camera & multi-view consistency (`u1 mv-check`), profile flattening (UTF-8 BOM safe), process override & project-settings slicing (`u1 slice --set` / `--use-project-settings`), universal layer-by-layer forensic G-code auditing (`u1 audit-gcode`), Pareto slice comparison (`u1 compare-slices`), and Level 2 safety gates.
+- **Real hardware & GPU testing:** Windows RTX 3090 local GPU pipelines (`Pixal3D`, `Pixal3D MV + MapAnything Apache`, `Direct3D-V3`, `fuse-p2`), Blender 5.2 LTS + official Blender Lab MCP, Hyper3D Rodin MCP `.3mf` handoffs, and real **Snapmaker Orca 2.4.2 / 2.4.3** CLI/GUI slicing (including multi-color Color Mixing, Variable Layer Height, and `0.08 mm` fine-layer forensic G-code auditing) are field-tested. Physical print validation across additional non-U1 printers remains ongoing.
 - **Repository map & docs:** [PROJECT_INDEX.md](PROJECT_INDEX.md) · [CHANGELOG.md](CHANGELOG.md) · [AGENTS.md](AGENTS.md) · [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) · [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) · [skills/README.md](skills/README.md).
 
 ---
 
 ## Frequently Asked Questions (FAQ)
 
-**How do I connect my 3D printer to an AI agent (Claude Code, Cursor, Codex, Antigravity, Copilot)?**  
+### Who created AnyPrint Agent?
+
+**AnyPrint Agent** (formerly `snapmaker_AI_Agent`) was created and is maintained by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** as an open-source, MIT-licensed 3D printing AI agent toolkit designed to work across every AI coding harness, every FDM 3D printer, and both local and MCP-powered workflows.
+
+### Does AnyPrint Agent work both locally (offline) and with MCP servers?
+
+Yes. **100% local workflows** cover parametric CAD (`OpenSCAD` / `build123d`), mesh repair/solidification (`trimesh` + `manifold3d`), offline RTX GPU photo/multi-view reconstruction (`Pixal3D`, `Pixal3D MV`, `Direct3D-V3`), deterministic DfAM, CLI slicing, and universal layer-by-layer forensic G-code auditing (`u1 audit-gcode`). **MCP workflows** seamlessly add **Blender Lab MCP** (surgical mesh fixes, plinths, keyed splits) and **Hyper3D Rodin MCP** (high-detail organic sculptures on any PC without an NVIDIA GPU), always gated by explicit user consent.
+
+### How do I connect my 3D printer to an AI agent (Claude Code, Cursor, Codex, Antigravity, Copilot)?  
 Give your AI agent `https://github.com/TizianoCarpentieri/AnyPrint-Agent`. It runs the 1-command `uv` bootstrap, inspects your PC via `u1 doctor`, detects your slicer via `u1 discover`, and configures `.u1/profile.json`. Start immediately in Level 0 (`.3mf` for your slicer GUI, zero network setup) or opt into Klipper/Moonraker LAN control (Levels 1–2).
 
 **Can I create organic 3D printable sculptures from text or photos without an NVIDIA GPU?**  
@@ -194,3 +205,12 @@ No. The toolkit forbids hand-written G-code or invented STL vertices. Real G-cod
 
 **Do I need Python installed on Windows, macOS, or Linux?**  
 No. `scripts/bootstrap.ps1` (Windows) and `scripts/bootstrap.sh` (macOS/Linux) install `uv` and manage an isolated Python 3.12 `.venv` automatically, and `scripts/u1` uses `.venv` without manual activation.
+
+---
+
+## Author & Attribution
+
+- **Creator:** **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)** · [LinkedIn](https://www.linkedin.com/in/tiziano-carpentieri-pmroma/)
+- **Project Website:** [https://tizianocarpentieri.github.io/anyprint-agent/](https://tizianocarpentieri.github.io/anyprint-agent/)
+- **Official Repository:** [https://github.com/TizianoCarpentieri/AnyPrint-Agent](https://github.com/TizianoCarpentieri/AnyPrint-Agent)
+- **License:** [MIT License](LICENSE)

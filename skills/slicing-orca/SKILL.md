@@ -33,6 +33,9 @@ python scripts/u1 slice models/<nome>/part.3mf -d models/<nome>/slice_safe \
   --set layer_height=0.16 --set wall_loops=3 --set sparse_infill_density=10% \
   --set enable_support=1 --set support_type=tree(auto) --set support_style=organic
 
+# Progetto .3mf autosufficiente (AMS/MMU/Color Mixing/VLH già incorporati in project_settings.config):
+python scripts/u1 slice models/<nome>/progetto.3mf -d models/<nome>/slice --use-project-settings
+
 # Oppure multi-filamento esplicito:
 python scripts/u1 slice models/<nome>/part.3mf -d models/<nome>/slice \
   --machine profiles/local/.../machine.json \
@@ -61,13 +64,13 @@ Se la validazione fallisce (`ok: false`): **non modificare mai il G-code a mano*
 
 Dopo l'approvazione visiva del modello `.3mf` / `.stl`, **prima di chiudere la consegna**:
 
-1. **Identifica lo slicer reale dell'utente** (es. Snapmaker Orca, OrcaSlicer, Bambu Studio, PrusaSlicer, Cura) con versione, diametro ugello e materiale (leggendo `.u1/profile.json` o chiedendo con una domanda diretta).
-2. **Consulta sempre la documentazione ufficiale** (e i profili reali del sistema) per quello specifico slicer prima di citare nomi di parametri, tipi di supporto, valori di cucitura o flag CLI. Non inventare mai nomi di impostazioni.
-3. **Proponi sempre 3 versioni concrete a confronto** su **tempi**, **sicurezza/affidabilità del risultato** e **grammi di materiale**:
-   - **Variante 1 — Massima Sicurezza & Dettaglio:** layer fine (es. `0,12–0,16 mm`), `3` pareti, supporti completi conservativi (`organic` / `25°` / `wall_count=1` / `critici=OFF` su Orca), brim se l'appoggio è ridotto, cucitura sul retro. Massima affidabilità estetica e meccanica.
-   - **Variante 2 — Bilanciata *(Consigliata)*:** layer intermedio (es. `0,16 mm` o variabile), `2–3` pareti, riempimento efficiente (`8–10%` gyroid/lightning su pezzi decorativi), supporti puliti (`tree_slim` dove sicuri). Miglior equilibrio tra tempo, grammi e qualità.
-   - **Variante 3 — Rapida & Risparmio Materiale:** layer più veloce (es. `0,20 mm`), `2` pareti, riempimento ridotto (`5%` o strategia leggera solo dopo verifica di tenuta dei tetti/sbalzi), supporti essenziali sicuri. Minimo consumo e tempo senza compromettere la riuscita.
-4. **Con CLI disponibile (`tiers.slicing = true`):** genera davvero tutte e 3 le varianti in cartelle distinte tramite `u1 slice ... --set KEY=VALUE` (o `--process-overrides`), validale tutte con `u1 check-gcode` e confronta tempi e grammi reali con `u1 compare-slices`:
+1. **Identifica lo slicer e la macchina reali dell'utente** leggendo `.u1/profile.json`, la scheda macchina (`printers/<id>.md`) e le note locali `.u1/printers/<chiave>/notes.md` create da [configuring-printer](../configuring-printer/SKILL.md) (oppure chiedendo con una domanda diretta se mancano).
+2. **Consulta sempre la documentazione ufficiale** (e i profili reali del sistema) per quella specifica coppia stampante/slicer prima di citare nomi di parametri, tipi di supporto, cuciture, multi-colore/AMS/MMU/Color Mixing o flag CLI. Non inventare mai nomi di impostazioni e non copiare parametri di uno slicer su un altro.
+3. **Proponi sempre 3 versioni concrete a confronto** (più eventuale preset *Al Limite Meccanico* se l'utente chiede la massima qualità estetica) su **tempi**, **sicurezza/affidabilità del risultato** e **grammi di materiale**:
+   - **Variante 1 — Massima Sicurezza & Dettaglio:** layer fine (es. `0,08–0,12 mm` o variabile sulle curve, scalato sul `nozzle_mm` attivo), `3` pareti, chiusura cupole pulita (disattivando il singolo perimetro sul top, usando pattern superiore concentrico ed evitando `Gap infill` frammentato sul top secondo la sintassi dello slicer attivo), supporti completi conservativi, brim se l'appoggio è ridotto, cucitura sul retro. Se l'utente punta alla qualità da esposizione, aggiungere le leve "studio" verificate dallo slicer (parete esterna di precisione, velocità/accelerazione pareti esterne ridotte, evita attraversamenti parete, rallentamento perimetri sporgenti).
+   - **Variante 2 — Bilanciata *(Consigliata)*:** layer intermedio (o altezza strato variabile fine sulle sole curve/cupole e più rapida sulle pareti verticali), `2–3` pareti, riempimento efficiente (`8–10%` gyroid/lightning su pezzi decorativi), supporti puliti. Miglior equilibrio tra tempo, grammi e qualità.
+   - **Variante 3 — Rapida & Risparmio Materiale:** layer più veloce (es. `0,16–0,20 mm`), `2` pareti, riempimento ridotto solo dopo verifica di tenuta dei tetti/sbalzi, supporti essenziali sicuri.
+4. **Con CLI disponibile (`tiers.slicing = true`):** genera davvero tutte le varianti in cartelle distinte tramite `u1 slice ... --set KEY=VALUE` (o `--use-project-settings` sui progetti `.3mf` nativi), eseguine l'audit completo con **`u1 audit-gcode`** e confronta tempi e grammi reali con `u1 compare-slices`:
    ```bash
    python scripts/u1 slice models/<nome>/part.3mf -d models/<nome>/v1_sicura --set layer_height=0.16 --set wall_loops=3 --set sparse_infill_density=10%
    python scripts/u1 slice models/<nome>/part.3mf -d models/<nome>/v2_bilanciata --set layer_height=0.16 --set wall_loops=2 --set sparse_infill_density=8%
@@ -96,21 +99,22 @@ In `candidates`, leggi le cause di esclusione in `excluded`. Un file con control
 
 Tra le opzioni ammesse, `frontier` scarta una variante se un'altra è più veloce senza consumare di più oppure più leggera senza impiegare più tempo. Se resta una sola opzione, `recommendation` ne riporta il percorso. In caso di parità o compromesso mostra all'utente le differenze in minuti e grammi senza scegliere al suo posto. Le stime valgono per i file esaminati. Il consenso alla qualità non autorizza l'avvio di una stampa.
 
-## Audit forense obbligatorio dello slicing + Screenshot reale dello slicer
+## Audit forense obbligatorio (`u1 audit-gcode`) + Consegna pulita
 
-**Non considerare mai un `.3mf` pronto alla consegna o alla pubblicazione basandoti solo su `u1 check-gcode: ok`.** Prima di chiudere:
+**Non considerare mai un `.3mf` pronto alla consegna o alla pubblicazione basandoti solo su `u1 check-gcode: ok` o sulla sola anteprima mesh.** Prima di chiudere:
 
-1. **Slicing diretto del `.3mf` finale senza override:** verifica che il `.3mf` di consegna si affetti direttamente nello slicer con i propri `project_settings.config` incorporati (`u1 check-gcode` OK, piena altezza `extrusion_bbox`).
-2. **Audit forense layer-per-layer del G-code generato:**
-   - Controlla i log dello slicer per **`0` avvisi `Potentially lost branch`** (critical).
-   - Calcola la ripartizione per `;TYPE:` (`Support` + `Support interface` vs pareti/infill del modello) per evitare "gabbie di supporti" eccessive (>25–30% del peso) che rischiano di rompere dettagli sottili in rimozione.
-   - Verifica layer-per-layer l'assenza di **isole sospese nel vuoto** (specialmente gomiti, dita, mento, punte d'ali, ciocche di capelli) e ispeziona visivamente i percorsi generati su fronte, lati e retro.
-   - Se emergono isole o gabbie eccessive, esegui un'ablazione mirata (ricordando che in Snapmaker Orca 2.4.2 `support_threshold_angle` è misurato dall'orizzontale e che su sculture con basetta larga `tree_slim` + `35°` + `support_on_build_plate_only = 0` + `tree_support_wall_count = 1` spesso dimezza i supporti e azzera i rami persi rispetto a `organic` + `build_plate_only = 1`).
-3. **Screenshot reale dello slicer nella documentazione:** apri il `.3mf` finale nello slicer GUI in vista **Anteprima** (con modello affettato, supporti e **riquadro dati di stampa visibile**: tempo stimato, grammi di filamento, layer, tipo di supporto), cattura uno screenshot nitido e salvalo nella documentazione/cartella `media/` del progetto (sempre verificato visivamente prima di allegarlo).
-
-## Progetti `.3mf` nativi e verifica su Snapmaker Orca 2.4.2
-
-- **Stessa versione slicer tra PC:** i `.3mf` salvati da OrcaSlicer upstream (`BambuStudio-2.3.x`) usano nomi preset diversi (`0.16 Optimal`, `Generic PLA`), `nozzle_type: hardened_steel` e un generatore `tree_slim` diverso da Snapmaker Orca `2.4.2`; il dialogo *"Trasferisci"* trasferisce solo le chiavi in `different_settings_to_system`. Per cifre identiche al minuto/grammo fra due PC, esporta nativamente con `snapmaker-orca --export-3mf out.3mf in.3mf` (o da GUI 2.4.2) usando `Snapmaker U1 (0.4 nozzle)` (`stainless_steel`), `0.16mm/0.20mm Standard @Snapmaker U1 (0.4 nozzle)` e i 4 slot `Generic PLA @U1 0.4 nozzle`, omettendo `compatible_prints` da `project_settings.config`.
-- **Profili BOM UTF-8:** i profili ufficiali di Snapmaker Orca 2.4.2 contengono BOM UTF-8; `u1 profiles sync` li legge in `utf-8-sig` evitando il fallback silenzioso su profili di altre stampanti.
-- **Cucitura dipinta e supporti sculture:** controlla sempre `paint_seam` dentro `3D/Objects/*.model` oltre a `seam_position`. Su sculture organiche a `0,16 mm`, evita `tree_support_wall_count = 0` (tronchi a 2 pareti troppo pesanti) e `30° + support_critical_regions_only = 1` (lascia isole sospese); usa `tree_support_wall_count = 1`, `support_threshold_angle = 25°`, `support_critical_regions_only = 0`, `support_top_z_distance = 0,18 mm`, `support_interface_spacing = 0,2 mm` (`organic` per sbalzi più puliti e ~0 isole, `tree_slim` per risparmiare ~40 min).
-- **PLA su PEI 65 °C:** l'avviso `1000C001` (`bed_temperature_too_high_than_filament`) è normale con `Generic PLA @U1 0.4 nozzle`; su stampe lunghe tenere porta/top cover aperti.
+1. **Slicing diretto del `.3mf` finale senza override esterni:** per progetti `.3mf` che incorporano `project_settings.config`, verifica con `python scripts/u1 slice finale.3mf -d audit_dir --use-project-settings`.
+2. **Audit forense deterministico strato per strato:**
+   ```bash
+   python scripts/u1 audit-gcode audit_dir/plate_1.gcode \
+     --project-3mf finale.3mf --log audit_dir/orca.log \
+     --board audit_dir/forensic_board.png \
+     --macro-box 138,172,99,112,0,6 --macro-out audit_dir/macro_detail.png
+   ```
+   Controlla sempre:
+   - **`0` oggetti duplicati/sovrapposti** nel `.3mf` (`build_items == 1` per singolo pezzo — prima verifica da fare se tempi/grammi sembrano raddoppiati);
+   - **`0` isole sospese** (`floating_islands_count == 0`), `0` layer vuoti, `0` collisioni con la torre (`min_tower_clearance_mm >= 1 mm`);
+   - **`0` avvisi critici nel log** (`lost branch`, conflitti percorso) e **`0` blocchi `< 0,2 × nozzle_mm`** (`sub_min_layer_blocks == 0`);
+   - **Rapporto supporti/modello** equilibrato (evitare gabbie > 25–30%), **Layer 1** coerente per utensile e **verifica visiva dei percorsi reali** (`--board` e `--macro-box` su dettagli fini `< 3 × nozzle_mm` e cupole superiori).
+3. **Pulizia finale & screenshot reale dello slicer:** rimuovi i `.3mf` intermedi dalla cartella di consegna lasciando solo le varianti definitive nominate chiaramente (aggiungendo un breve report con tempi/grammi attesi ±2% e mappa bobine se destinato a un altro operatore/agente). Per pubblicazioni, cattura uno screenshot reale dello slicer GUI in vista **Anteprima** (con modello, supporti e riquadro stime visibile; ricorda di spegnere i marcatori UI *Cuciture* quando confondono la lettura del colore).
+4. **Specificità di stampante e slicer:** consulta sempre la scheda dedicata della macchina attiva (es. [`printers/snapmaker_u1.md`](../../printers/snapmaker_u1.md) per Snapmaker U1 / Snapmaker Orca `2.4.2–2.4.3`) e le note locali `.u1/printers/<chiave>/notes.md`.

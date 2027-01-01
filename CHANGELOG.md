@@ -8,6 +8,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.3.1] — 2027-01-01
+
+Universal forensic G-code auditing, self-contained project `.3mf` CLI slicing, and field-hardened multi-color / fine-layer quality guardrails across all FDM printers and slicers.
+
+### Added
+- **Universal forensic layer-by-layer G-code & `.3mf` auditor (`u1 audit-gcode`, `src/u1tools/gcode_audit.py`):**
+  - Printer- and slicer-agnostic audit scaling automatically to the active profile's `nozzle_mm` and `bed_mm` (OrcaSlicer, Bambu Studio, PrusaSlicer, Cura, Snapmaker Orca).
+  - Detects unsupported floating islands across every layer via 2D raster connectivity, empty model layers, unusual Z steps, prime-tower collisions (`min_tower_clearance_mm`), sub-minimum layer blocks (`< 0.2 × nozzle_mm`), critical slicer log warnings (`Potentially lost branch`, path conflicts), and duplicate/overlapping build items inside `.3mf` archives.
+  - Reports per-tool Layer 1 breakdown (`model`, `brim`, `support`, `tower`), `gap_infill_pct`, `support_to_model_ratio_pct`, and per-tool feature extrusions, plus optional `--board` and `--macro-box` 3D orthographic renders of real extruded G-code toolpaths.
+- **Self-contained project `.3mf` slicing (`u1 slice --use-project-settings`):**
+  - Slices OrcaSlicer / Bambu Studio / Snapmaker Orca project `.3mf` files directly from their embedded `Metadata/project_settings.config` (preserving AMS/MMU/Color Mixing configs and Variable Layer Height `Metadata/layer_heights_profile.txt` without `--load-settings` conflicts).
+- **Regression test suite (`tests/test_gcode_audit.py` + `tests/test_gcode_and_slice.py`):**
+  - Covers generic non-Snapmaker printers, dynamic nozzle scaling (`0.4 mm` vs `0.6 mm`), floating islands, tower collisions, duplicate `.3mf` items, start-gcode purge lines with long headers and sparse prime-tower Z lag, `--use-project-settings`, debug `SVG/` cleanup, multi-arity array overrides, and Windows `Snapmaker_Orca` detection.
+
+### Changed
+- **Clean slicer subprocess isolation (`src/u1tools/slice.py`):** executes CLI slicers with `cwd=out_dir` and removes stray debug `SVG/` directories so the repository root stays clean; `_coerce_override_value` preserves N-element `[standard, high_flow]` process list arity.
+- **Windows slicer auto-detection (`src/u1tools/paths.py`):** adds official `Program Files\Snapmaker_Orca\` (underscore) path alongside space-separated and other slicer paths.
+- **Universal docs & strict printer-sheet separation:** updated `AGENTS.md`, `docs/KNOWLEDGE.md`, `PROJECT_INDEX.md`, `skills/slicing-orca/SKILL.md`, and `skills/assembling-3mf/SKILL.md` with universal forensic G-code audit, fine multi-color detail (`< 3 × nozzle_mm`), smooth organic dome closure, and clean handoff rules linked to per-machine official docs via `configuring-printer`; isolated Snapmaker Orca `2.4.2 / 2.4.3` specifics cleanly in `printers/snapmaker_u1.md`.
+- **Discoverability & packaging metadata (`README.md`, `pyproject.toml`):** refreshed author attribution (**Tiziano Carpentieri**), local + MCP (`Blender Lab MCP`, `Hyper3D Rodin MCP`) positioning, CLI examples, FAQs, and `pyproject.toml` keywords/URLs.
+
+### Verified
+- **178 passed, 1 skipped** in `pytest`.
+- **47 / 47 (`100%`, `0` safety violations, `0` broken Markdown links)** in `scripts/eval_agent_scenarios.py`.
+- Live smoke verification of `u1 audit-gcode` on a 1,051-layer multi-color `0.08 mm` G-code (`ok: true`, `0` floating islands, `0` sub-`0.08 mm` blocks, `0.0%` gap infill).
+
+---
+
 ## [0.3.0] — 2026-12-31
 
 Consolidation release for the universal multi-printer architecture of **AnyPrint Agent** — unifying the rebrand, per-machine local printer library, private offline replica comparison, AI 3D & Blender MCP pipelines, marketplace packaging, security hardening, and repeatable AI agent verification while preserving full CLI (`scripts/u1`) and existing installation backward compatibility.
@@ -65,5 +92,6 @@ Consolidation release for the universal multi-printer architecture of **AnyPrint
 - Three opt-in autonomy levels enforced in code: Level 0 Slicer-First, Level 1 Slice + G-code Validation (`u1 check-gcode`) + LAN Upload (`print=false`), and Level 2 Safety Gate (`u1 printer preflight` + explicit `START PRINT` confirmation).
 - Bilingual EN/IT agent-first documentation and 33 passing `pytest` tests across 8 modules.
 
+[0.3.1]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/releases/tag/v0.2.0

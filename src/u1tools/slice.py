@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -62,14 +64,25 @@ def _parse_set_override(raw: str) -> tuple[str, Any]:
 
 
 def _coerce_override_value(base_val: Any, new_val: Any) -> Any:
-    """Match Orca/Snapmaker Orca flattened JSON schema types (mostly str or 1-item list of str)."""
+    """Match Orca/Bambu/Snapmaker Orca flattened JSON schema types (str or N-item list of str)."""
     if isinstance(base_val, list) and not isinstance(new_val, list):
         elem_type = type(base_val[0]) if base_val else str
         coerced = str(new_val) if elem_type is str else new_val
-        return [coerced]
+        return [coerced] * max(1, len(base_val))
     if isinstance(base_val, str) and not isinstance(new_val, (str, list, dict)):
         return str(new_val)
     return new_val
+
+
+def _has_embedded_project_settings(model: Path) -> bool:
+    """Return True if a .3mf archive embeds Metadata/project_settings.config."""
+    if model.suffix.lower() != ".3mf" or not model.is_file():
+        return False
+    try:
+        with zipfile.ZipFile(model, "r") as z:
+            return "Metadata/project_settings.config" in z.namelist()
+    except zipfile.BadZipFile:
+        return False
 
 
 def _write_process_override(base_process: Path, overrides: dict[str, Any], out_dir: Path) -> tuple[Path, dict[str, Any]]:
@@ -100,6 +113,7 @@ def slice_model(
     filaments: list[Path] | None = None,
     filament: Path | None = None,
     process_overrides: dict[str, Any] | None = None,
+    use_project_settings: bool = False,
     plate: str = "0",
     orient: bool = False,
     arrange: bool = False,
@@ -135,75 +149,96 @@ def slice_model(
     if not model.is_file():
         return {"ok": False, "tool": "u1-slice", "error": f"model not found: {model}"}
 
-    # Resolve defaults from profile / .env if omitted
-    if machine is None:
-        m_cfg = profile.slicer.get("machine_profile") or profile.slicer_env("U1_ORCA_MACHINE")
-        if m_cfg:
-            machine = Path(m_cfg)
-    if process is None:
-        p_cfg = profile.slicer.get("process_profile") or profile.slicer_env("U1_ORCA_PROCESS")
-        if p_cfg:
-            process = Path(p_cfg)
-
-    fil_list: list[Path] = list(filaments or [])
-    if filament is not None and filament not in fil_list:
-        fil_list.append(filament)
-    if not fil_list:
-        cfg_fils = profile.slicer.get("filament_profiles") or []
-        if cfg_fils:
-            fil_list = [Path(f) for f in cfg_fils if str(f).strip()]
-        else:
-            env_f = profile.slicer_env("U1_ORCA_FILAMENT")
-            if env_f:
-                fil_list = _split_filament_args([env_f])
-
-    if profile.key and not (machine and process and fil_list):
-        return {"ok": False, "tool": "u1-slice", "error": "Select machine, process and filament profiles for this printer."}
-
-    if len(fil_list) > profile.extruders:
-        return {
-            "ok": False,
-            "tool": "u1-slice",
-            "error": f"{len(fil_list)} filament profiles exceed {profile.name} extruder limit ({profile.extruders}).",
-        }
-
-    # Refuse non-flattened profiles before launching the slicer (Fix B9-1)
-    profile_errors: list[str] = []
-    if machine is not None:
-        err = _validate_flattened_profile(machine.resolve(), "machine")
-        if err:
-            profile_errors.append(err)
-    if process is not None:
-        err = _validate_flattened_profile(process.resolve(), "process")
-        if err:
-            profile_errors.append(err)
-    for idx, fpath in enumerate(fil_list):
-        err = _validate_flattened_profile(fpath.resolve(), f"filament[{idx}]")
-        if err:
-            profile_errors.append(err)
-    if profile_errors:
-        return {
-            "ok": False,
-            "tool": "u1-slice",
-            "error": " ; ".join(profile_errors),
-            "profile_errors": profile_errors,
-            "hint": "Run `python scripts/u1 profiles sync` to generate flattened JSON profiles automatically.",
-        }
-
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = out_dir.resolve()
+    fil_list: list[Path] = []
     applied_overrides: dict[str, Any] = {}
-    effective_process = process
-    if process_overrides:
-        if process is None:
+    effective_process: Path | None = None
+
+    if use_project_settings:
+        if not _has_embedded_project_settings(model):
             return {
                 "ok": False,
                 "tool": "u1-slice",
-                "error": "process_overrides requires a base flattened process profile (run `u1 profiles sync` or pass --process).",
+                "error": f"--use-project-settings requires a .3mf containing Metadata/project_settings.config: {model}",
             }
-        try:
-            effective_process, applied_overrides = _write_process_override(process.resolve(), process_overrides, out_dir)
-        except Exception as exc:
-            return {"ok": False, "tool": "u1-slice", "error": f"Failed to apply process overrides: {exc}"}
+        if process_overrides:
+            return {
+                "ok": False,
+                "tool": "u1-slice",
+                "error": "--use-project-settings cannot be combined with --set / --process-overrides (embedded settings would be overwritten).",
+            }
+        machine = None
+        process = None
+        out_dir.mkdir(parents=True, exist_ok=True)
+    else:
+        # Resolve defaults from profile / .env if omitted
+        if machine is None:
+            m_cfg = profile.slicer.get("machine_profile") or profile.slicer_env("U1_ORCA_MACHINE")
+            if m_cfg:
+                machine = Path(m_cfg)
+        if process is None:
+            p_cfg = profile.slicer.get("process_profile") or profile.slicer_env("U1_ORCA_PROCESS")
+            if p_cfg:
+                process = Path(p_cfg)
+
+        fil_list = list(filaments or [])
+        if filament is not None and filament not in fil_list:
+            fil_list.append(filament)
+        if not fil_list:
+            cfg_fils = profile.slicer.get("filament_profiles") or []
+            if cfg_fils:
+                fil_list = [Path(f) for f in cfg_fils if str(f).strip()]
+            else:
+                env_f = profile.slicer_env("U1_ORCA_FILAMENT")
+                if env_f:
+                    fil_list = _split_filament_args([env_f])
+
+        if profile.key and not (machine and process and fil_list):
+            return {"ok": False, "tool": "u1-slice", "error": "Select machine, process and filament profiles for this printer."}
+
+        if len(fil_list) > profile.extruders:
+            return {
+                "ok": False,
+                "tool": "u1-slice",
+                "error": f"{len(fil_list)} filament profiles exceed {profile.name} extruder limit ({profile.extruders}).",
+            }
+
+        # Refuse non-flattened profiles before launching the slicer (Fix B9-1)
+        profile_errors: list[str] = []
+        if machine is not None:
+            err = _validate_flattened_profile(machine.resolve(), "machine")
+            if err:
+                profile_errors.append(err)
+        if process is not None:
+            err = _validate_flattened_profile(process.resolve(), "process")
+            if err:
+                profile_errors.append(err)
+        for idx, fpath in enumerate(fil_list):
+            err = _validate_flattened_profile(fpath.resolve(), f"filament[{idx}]")
+            if err:
+                profile_errors.append(err)
+        if profile_errors:
+            return {
+                "ok": False,
+                "tool": "u1-slice",
+                "error": " ; ".join(profile_errors),
+                "profile_errors": profile_errors,
+                "hint": "Run `python scripts/u1 profiles sync` to generate flattened JSON profiles automatically.",
+            }
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        effective_process = process
+        if process_overrides:
+            if process is None:
+                return {
+                    "ok": False,
+                    "tool": "u1-slice",
+                    "error": "process_overrides requires a base flattened process profile (run `u1 profiles sync` or pass --process).",
+                }
+            try:
+                effective_process, applied_overrides = _write_process_override(process.resolve(), process_overrides, out_dir)
+            except Exception as exc:
+                return {"ok": False, "tool": "u1-slice", "error": f"Failed to apply process overrides: {exc}"}
 
     export_3mf = out_dir / f"{model.stem}.gcode.3mf"
     cmd = [str(binary), "--slice", plate, "--outputdir", str(out_dir), "--export-3mf", str(export_3mf)]
@@ -225,22 +260,27 @@ def slice_model(
 
     slicer_env = sanitized_subprocess_env()
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=slicer_env)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=slicer_env, cwd=str(out_dir))
     except subprocess.TimeoutExpired:
         return {"ok": False, "tool": "u1-slice", "error": "slice timeout (600s)", "cmd": cmd}
 
-    # Snapmaker Orca 2.4.2 CLI on Windows can crash (0xC0000005 / 3221225477) when --export-3mf
+    # Orca-family CLI on Windows can crash (0xC0000005 / 3221225477) when --export-3mf
     # receives a path alongside --outputdir; retry cleanly without --export-3mf so it emits plate_1.gcode.
     if p.returncode != 0 and "--export-3mf" in cmd:
         idx_e = cmd.index("--export-3mf")
         cmd_retry = cmd[:idx_e] + cmd[idx_e + 2 :]
         try:
-            p_retry = subprocess.run(cmd_retry, capture_output=True, text=True, timeout=600, env=slicer_env)
+            p_retry = subprocess.run(cmd_retry, capture_output=True, text=True, timeout=600, env=slicer_env, cwd=str(out_dir))
             if p_retry.returncode == 0:
                 p = p_retry
                 cmd = cmd_retry
         except subprocess.TimeoutExpired:
             pass
+
+    # Clean up stray debug SVG/ directory occasionally dumped by Orca CLI into cwd
+    svg_dir = out_dir / "SVG"
+    if svg_dir.is_dir():
+        shutil.rmtree(svg_dir, ignore_errors=True)
 
     if p.returncode != 0:
         return {
@@ -353,6 +393,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="optional JSON file of process key overrides merged onto the flattened base process profile",
     )
+    p.add_argument(
+        "--use-project-settings",
+        action="store_true",
+        help="slice a project .3mf using its embedded Metadata/project_settings.config (no --load-settings)",
+    )
     p.add_argument("--plate", default="0", help="0 = all plates")
     p.add_argument("--orient", action="store_true")
     p.add_argument("--arrange", action="store_true")
@@ -380,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
             process=args.process,
             filaments=fils or None,
             process_overrides=overrides or None,
+            use_project_settings=args.use_project_settings,
             plate=args.plate,
             orient=args.orient,
             arrange=args.arrange,
