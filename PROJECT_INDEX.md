@@ -1,6 +1,6 @@
 # Entry Map — AnyPrint Agent
 
-Quick map of `AnyPrint Agent` (v0.3.2), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
+Quick map of `AnyPrint Agent` (v0.3.3), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
 
 ## Start here — Decision loop (ready vs. missing)
 
@@ -41,7 +41,7 @@ Design routes converge on `preview → dfam → visual approval → handoff`, fo
 | [AGENTS.md](AGENTS.md) | Every session (single root agent file): readiness & consent loop, onboarding, autonomy levels, safety boundaries |
 | [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) | Before generating CAD, slicing, or printer commands: dialogue rules, DfAM defaults, sculpture quality notes, safety, levels 0/1/2 |
 | [README.md](README.md) | Public overview (English), supported printers/slicers, quick start, and field status |
-| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.2` |
+| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.3` |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Environment requirements, tiers, on-demand packs, and RTX 3090 replication details |
 | [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) | Repeatable 6-scenario / 5-metric AI agent evaluation rubric and before/after benchmark procedure |
 | [docs/SCEGLI_PYTHON.md](docs/SCEGLI_PYTHON.md) | Plain-language VS Code Python interpreter guide (Italian) |

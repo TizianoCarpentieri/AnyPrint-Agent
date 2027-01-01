@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-stampante-u1"
-version = "0.3.2"
+version = "0.3.3"
 description = "AnyPrint Agent by Tiziano Carpentieri — Universal open-source 3D printing AI agent toolkit (local GPU & MCP: Blender Lab MCP, Hyper3D Rodin MCP) with CAD, DfAM, multi-color 3MF, forensic G-code audit, and safety-gated printing."
 readme = "README.md"
 requires-python = ">=3.11"

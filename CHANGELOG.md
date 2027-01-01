@@ -8,6 +8,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.3.3] — 2027-01-01
+
+Bulletproof universal island & support-interface forensics in `u1 audit-gcode` (catching hollow 1-wall tree tips with `0 mm²` `Support interface`, pointed mid-air cones starting from 1–2 px tips, thin Layer 1 + premature part/auxiliary cooling fans, and real peak volumetric flow / ramming spikes).
+
+### Added
+- **Universal high-leverage pendant island & `Support interface` verification in `u1 audit-gcode` (`src/u1tools/gcode_audit.py`):**
+  - Tracks every model component born at `Z > 0` across layers (`pendant_islands`) reporting birth Z, merge Z, isolated height/layers, lateral cantilever drift, and actual `Support interface` contact area (`mm²`) directly underneath its birth zone (`has_solid_support_interface`, requiring `≥ 0.5 mm²` solid interface).
+  - Emits `pendant_island_missing_interface` (`error` for `≥ 8 mm` detached height with `< 0.5 mm²` interface) to catch hollow 1-wall tree-support tips (`tree_slim` / `tree_strong` / `tree_hybrid`) that pass proximity-only floating-island checks yet risk mid-print knock-off.
+  - Also catches pointed unsupported cones born in mid-air from tiny 1–2 px tips (`pointed_tip_unsupported` in `floating_islands`) even when supports are completely absent.
+- **Universal Layer 1 adhesion, premature cooling & real volumetric flow audits (`u1 audit-gcode`):**
+  - `first_layer_audit` checks Layer 1 height vs active `nozzle_mm` and bed footprint (`thin_first_layer`), premature part fan on Layers 1–2 (`premature_part_fan`), and premature chamber/side auxiliary fan `M106 P2` on Layers 1–3 (`premature_aux_fan`).
+  - `volumetric_flow_audit` computes real XY extrusion flow (`mm³/s`) per feature category and tool—including prime-tower ramming spikes—against `; filament_max_volumetric_speed` or `--max-volumetric-flow` (`volumetric_flow_exceeded`).
+  - `inspect_project_3mf` now also counts `paint_supports` triangles.
+- **Regression tests (`tests/test_gcode_audit.py`):** added `test_audit_gcode_catches_hollow_pendant_island_without_support_interface`, `test_audit_gcode_catches_thin_first_layer_premature_fans_and_volumetric_spike`, and `test_audit_gcode_catches_pointed_floating_cone_starting_with_tiny_tip`.
+
+### Changed
+- **Vectorized rasterizer & full-height diagnostic `--board` (`src/u1tools/gcode_audit.py`):** vectorized `_rasterize` with NumPy + bbox-cropped `scipy.ndimage.maximum_filter`/`find_objects` for fast 1,000+ layer audits, and strided `--board` XZ projection across full 0–100% Z height with bright yellow `Support interface` overlay.
+- **Universal docs & Snapmaker U1 sheet (`AGENTS.md`, `docs/KNOWLEDGE.md`, `skills/slicing-orca/SKILL.md`, `printers/snapmaker_u1.md`):** documented the universal pendant-island interface, Layer 1/cooling, and physical-spool volumetric flow rules while isolating Snapmaker Orca 2.4.3 findings (`tree_slim`/`tree_strong`/`tree_hybrid` `0 mg` interface on narrow curved tips vs `organic` 2-wall on fixed layers and `normal(auto) snug` on VLH; left-wall auxiliary fan; Matte/standard PLA calibration keeping Full Spectrum ID).
+- **Release metadata:** bumped to `v0.3.3` across `pyproject.toml`, `src/u1tools/__init__.py`, `PROJECT_INDEX.md`, `README.md`, and `CHANGELOG.md`.
+
+### Verified
+- **182 passed, 1 skipped** in `pytest`.
+- **47 / 47 (`100%`, `0` safety violations, `0` broken Markdown links)** in `scripts/eval_agent_scenarios.py`.
+- Live verification on 4 multi-color Color Mixing / VLH `0.08–0.16 mm` G-codes (3,578 total layers in Snapmaker Orca 2.4.3): rejects hollow `tree_slim` 1-wall baseline (`ok: false` on tail + both ears + belly + thin L1 + premature fans + 25 mm³/s ramming) and passes all 4 upgraded `organic` 2-wall / `normal(auto) snug` `.3mf` files with `ok: true`, `0` errors, and `0` warnings.
+
+---
+
 ## [0.3.2] — 2027-01-01
 
 Universal multi-part FDM figurine engineering standard (parametric CAD joints + non-planar Blender splits + role-optimized multi-plate slicing) and automatic vendor `"from"` normalization for CLI slicer profiles.

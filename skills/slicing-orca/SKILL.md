@@ -117,13 +117,15 @@ Tra le opzioni ammesse, `frontier` scarta una variante se un'altra è più veloc
    ```bash
    python scripts/u1 audit-gcode audit_dir/plate_1.gcode \
      --project-3mf finale.3mf --log audit_dir/orca.log \
+     --max-volumetric-flow 12 \
      --board audit_dir/forensic_board.png \
      --macro-box 138,172,99,112,0,6 --macro-out audit_dir/macro_detail.png
    ```
    Controlla sempre:
    - **`0` oggetti duplicati/sovrapposti** nel `.3mf` (`build_items == 1` per singolo pezzo — prima verifica da fare se tempi/grammi sembrano raddoppiati);
-   - **`0` isole sospese** (`floating_islands_count == 0`), `0` layer vuoti, `0` collisioni con la torre (`min_tower_clearance_mm >= 1 mm`);
-   - **`0` avvisi critici nel log** (`lost branch`, conflitti percorso) e **`0` blocchi `< 0,2 × nozzle_mm`** (`sub_min_layer_blocks == 0`);
-   - **Rapporto supporti/modello** equilibrato (evitare gabbie > 25–30%), **Layer 1** coerente per utensile e **verifica visiva dei percorsi reali** (`--board` e `--macro-box` su dettagli fini `< 3 × nozzle_mm` e cupole superiori).
+   - **`0` isole sospese** (`floating_islands_count == 0`) e **`0` isole pendenti ad alto effetto leva senza vera `Support interface`** (`pendant_island_missing_interface` smaschera rami cavi con `0 mm²` d'interfaccia sotto punte lunghe — in quel caso passare a supporti `organic` a 2 pareti su layer fisso o `normal(auto) snug` su VLH, con Z-hop verticale `Normal Lift`);
+   - **`first_layer_audit` e `volumetric_flow_audit` puliti:** 1° layer `~0,5 × nozzle_mm` lento su pezzi alti con poca area d'appoggio, ventole spente sui primi `2–3` layer, ventola ausiliaria laterale moderata (`M106 P2`), e picco reale di portata volumetrica (`mm³/s`, incluso ramming sulla torre) compatibile con le bobine fisiche reali (Matte/standard vs High-Speed);
+   - **`0` layer vuoti**, **`0` collisioni con la torre** (`min_tower_clearance_mm >= 1 mm`), **`0` avvisi critici nel log** (`lost branch`, conflitti percorso) e **`0` blocchi `< 0,2 × nozzle_mm`** (`sub_min_layer_blocks == 0`);
+   - **Rapporto supporti/modello** equilibrato, **Layer 1** coerente per utensile e **verifica visiva dei percorsi reali** (`--board` con `Support interface` in giallo brillante e `--macro-box` su dettagli fini `< 3 × nozzle_mm` e cupole superiori).
 3. **Pulizia finale & screenshot reale dello slicer:** rimuovi i `.3mf` intermedi dalla cartella di consegna lasciando solo le varianti definitive nominate chiaramente (aggiungendo un breve report con tempi/grammi attesi ±2% e mappa bobine se destinato a un altro operatore/agente). Per pubblicazioni, cattura uno screenshot reale dello slicer GUI in vista **Anteprima** (con modello, supporti e riquadro stime visibile; ricorda di spegnere i marcatori UI *Cuciture* quando confondono la lettura del colore).
 4. **Specificità di stampante e slicer:** consulta sempre la scheda dedicata della macchina attiva (es. [`printers/snapmaker_u1.md`](../../printers/snapmaker_u1.md) per Snapmaker U1 / Snapmaker Orca `2.4.2–2.4.3`) e le note locali `.u1/printers/<chiave>/notes.md`.

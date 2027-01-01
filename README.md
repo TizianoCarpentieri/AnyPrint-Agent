@@ -4,7 +4,7 @@
 
 **AnyPrint Agent** *(formerly `snapmaker_AI_Agent`)* is an open-source **3D printing AI agent toolkit** invented and maintained by **[Tiziano Carpentieri](https://github.com/TizianoCarpentieri)**. Harness-agnostic across **Claude Code, Cursor, OpenAI Codex, Google Antigravity, GitHub Copilot, and Windsurf**, it combines **100% local CPU/GPU workflows** (parametric CAD, offline AI 3D reconstruction, deterministic DfAM, forensic G-code auditing) with **native MCP integrations** (**Blender Lab MCP** and **Hyper3D Rodin MCP**), automatically learns your printers and official slicer docs, and turns ideas or photos into verified, print-ready `.3mf` and G-code across **all FDM 3D printers and slicers**.
 
-[![Release: v0.3.2](https://img.shields.io/badge/Release-v0.3.2-0ea5e9.svg)](CHANGELOG.md)
+[![Release: v0.3.3](https://img.shields.io/badge/Release-v0.3.3-0ea5e9.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%20(via%20uv)-3776AB.svg)](#manual-1-command-install-optional)
 [![OS: Windows | macOS | Linux](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-2ea44f.svg)](#manual-1-command-install-optional)
