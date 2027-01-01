@@ -20,7 +20,7 @@ python scripts/u1 profiles sync --machine "<macchina>" --process "<processo>" --
 python scripts/u1 profiles flatten path/to/profile.json -o profiles/local/out.json
 ```
 
-I profili delle stampanti nominate vengono salvati in cartelle isolate (`profiles/local/printers/<key>/`). `u1 slice` **rifiuta via codice** qualsiasi profilo JSON che contiene ancora `"inherits"`.
+I profili delle stampanti nominate vengono salvati in cartelle isolate (`profiles/local/printers/<key>/`). `u1 slice` **rifiuta via codice** qualsiasi profilo JSON che contiene ancora `"inherits"`. `u1 profiles flatten` e `u1 profiles sync` normalizzano automaticamente anche eventuali valori `"from"` vendor non standard (es. `"Snapmaker"` nei profili filamento speciali) a `"system"` per compatibilità con i CLI slicer.
 
 ## Passo 2 — Slice + Validazione automatica + Override per varianti
 
@@ -78,6 +78,15 @@ Dopo l'approvazione visiva del modello `.3mf` / `.stl`, **prima di chiudere la c
    python scripts/u1 compare-slices models/<nome>/v1_sicura/*.gcode models/<nome>/v2_bilanciata/*.gcode models/<nome>/v3_rapida/*.gcode
    ```
 5. **Solo GUI (Livello 0 o slicer senza CLI, es. Cura):** consegna `part.3mf` + una tabella chiara con le **3 varianti** usando i nomi esatti dei parametri della documentazione ufficiale dello slicer scelto dall'utente, così possa scegliere in 10 secondi in base a priorità di tempo, sicurezza o grammi.
+
+## Statuine multi-pezzo: Multi-Piatto per ruolo, orientamento e supporti
+
+Quando la stampa riguarda una statuina o scultura suddivisa in più pezzi calibrati (es. **Testa Hero**, **Corpo**, **Basamento CAD** — vedi [docs/KNOWLEDGE.md](../../docs/KNOWLEDGE.md#statuine-e-modelli-multi-pezzo-fdm-standard-cad--blender--multi-piatto)):
+
+1. **Multi-Piatto per ruolo (non un solo piatto monolitico):** affetta ogni gruppo sul proprio piatto con profilo mirato — **Testa Hero** a layer fine (`~0,2–0,3 × nozzle_mm`) + *Scarf Joint Seam* sui colli/forme arrotondate + parete esterna di precisione, **Corpo** a layer bilanciato (`~0,4 × nozzle_mm`, `3` pareti, `10–12%` gyroid/adaptive cubic), **Base CAD** a layer rapido (`~0,5 × nozzle_mm`, `4` pareti, `25%` infill zavorrato, `0` supporti, ironing opzionale). Isola i guasti, abbatte i grammi di supporto e mantiene il volto alla massima definizione senza rallentare l'intero busto.
+2. **Orientamento `0°` dritto sulla faccia piana (evitare il tilt SLA cieco):** se il pezzo poggia su una faccia di taglio piana, stampalo **verticale a `0°`**; inclinarlo di `20°–45°` (pratica da resina SLA) su FDM peggiora drasticamente l'adesione e moltiplica i contatti di supporto sul lato frontale visibile. L'inclinazione resta utile solo per miniature intere indivise senza faccia piana.
+3. **Supporti ad albero e generatore pareti a layer ultra-fini:** confronta `tree_slim` e `organic` tramite `u1 slice --set` + `u1 audit-gcode` verificando `0` rami persi (`Potentially lost branch`), `0` isole sospese e la quota minima di interfacce sul lato frontale. A layer ultra-fini (`~0,2 × nozzle_mm`, es. `0,08 mm` su ugello `0,4 mm`), verifica la compatibilità del generatore pareti (`arachne` vs `classic` + thin walls) nella scheda ufficiale dello slicer/stampante attiva (`printers/<id>.md`).
+4. **Interfacce di supporto in materiale dissimile (es. PLA + PETG Zero-Z):** su stampanti multi-estrusore/toolchanger, misura sempre con `u1 slice` + `u1 compare-slices` il peso effettivo della **torre di spurgo** rispetto al supporto risparmiato: su parti verticali alte (`> 100 mm`) la torre a piena altezza può sprecare molta più plastica dell'interfaccia stessa; riservale a sbalzi orizzontali critici o parti basse/compatte.
 
 ## Confrontare le varianti dopo lo slicing
 

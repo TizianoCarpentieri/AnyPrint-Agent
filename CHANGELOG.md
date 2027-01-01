@@ -8,6 +8,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.3.2] — 2027-01-01
+
+Universal multi-part FDM figurine engineering standard (parametric CAD joints + non-planar Blender splits + role-optimized multi-plate slicing) and automatic vendor `"from"` normalization for CLI slicer profiles.
+
+### Added
+- **Universal Multi-Part FDM Figurine Standard (`AGENTS.md`, `docs/KNOWLEDGE.md`, `skills/blender-mcp/SKILL.md`, `skills/slicing-orca/SKILL.md`):**
+  - **Non-planar CAD + Blender `MANIFOLD` splits:** prefer non-planar partition masks over flat slicer cuts whenever hair, hands, fingers, or limbs cross the cut plane, while preserving flat mating faces for bed adhesion.
+  - **Calibrated parametric CAD (`build123d`) joint engineering:** anti-rotation profiles (stadium/oblong, D-shape, or multi-pin), calibrated XY clearance (`0.15–0.20 mm`/side tuned CoreXY; `0.25 mm` universal/marketplace), `+0.40–0.50 mm` Z headroom, `0.50–0.60 mm × 45°` peg-tip and socket-mouth lead-in chamfers, `≥ 45°` self-supporting internal socket roofs (`0` internal supports), recessed circular glue-relief pockets (`≥ 1.3 mm` inside outer skin) + vertical air/glue vent flutes, male pegs oriented `+Z` / female sockets opening at `Z=0`, foot pegs anchored strictly under solid ankle columns (verified via `bottom.png`), and sole re-flattening (`u1 mesh repair --cut-mm 0.05`) if float32 pinch resolution lifts `Z=0`.
+  - **Orientation & Role-Optimized Multi-Plate slicing:** print flat-cut multi-part pieces upright at `0°` (avoiding blind SLA-style `20°–45°` tilt on FDM, which increases front support contacts and shrinks bed contact area); separate plates by role (Hero Head at fine layer + Scarf Joint Seam, Body at balanced layer, heavy CAD Base at coarse layer with `4` walls / `25%` infill / `0` supports); verify prime-tower mass via `u1 compare-slices` + `u1 audit-gcode` before enabling dissimilar-material breakaway interfaces on tall vertical bodies.
+  - **Dual-Pass Front + Back `Direct3D-V3 1536` + GPU SDF fusion note:** documented `1536³` GPU SDF `C²` quintic blending + narrow-band DC (`band=1.0`, avoiding `< 0.8` hollow collapses) for 360° high-frequency local GPU figurines.
+- **Regression test (`tests/test_profiles_flatten.py`):** added `test_flatten_normalizes_unsupported_vendor_from_field` covering non-standard vendor `"from"` values (e.g. `"Snapmaker"`) while verifying standard `"system"`/`"User"` values remain untouched.
+
+### Fixed
+- **CLI profile flattening compatibility (`src/u1tools/profiles_flatten.py`):** `u1 profiles flatten` and `u1 profiles sync` now normalize unsupported vendor `"from"` values (such as `"Snapmaker"` in official PETG filament JSON profiles) to `"system"` with a diagnostic warning so CLI slicers no longer reject flattened vendor profiles.
+
+### Changed
+- **Snapmaker U1 printer sheet (`printers/snapmaker_u1.md`):** isolated field-tested **Snapmaker Orca 2.4.3** findings (`0.08 mm` + `Arachne` CCW crash → `wall_generator = classic` + `detect_thin_wall = 1`; `tree_slim` + native Scarf Joint Seam `seam_slope_type = contour`, `seam_slope_conditional = 1`; `T0` Toolhead 1 PLA + `T1` Toolhead 2 PETG Zero-Z interface prime-tower trade-off and `0.16 mm` vs `0.12 mm` CLI behavior; vendor `"from": "Snapmaker"` auto-normalization).
+- **Release metadata:** bumped to `v0.3.2` across `pyproject.toml`, `src/u1tools/__init__.py`, `PROJECT_INDEX.md`, `README.md`, and `CHANGELOG.md`.
+
+### Verified
+- **179 passed, 1 skipped** in `pytest`.
+- **47 / 47 (`100%`, `0` safety violations, `0` broken Markdown links)** in `scripts/eval_agent_scenarios.py`.
+- 15 live **Snapmaker Orca 2.4.3** forensic slicing runs + `u1 audit-gcode` verification across Hero Head (`0.08` / `0.12 mm`), Body (`0.12` / `0.16` / `0.20 mm` + `T0` PLA / `T1` PETG), CAD Base (`0.20 mm`), Monolithic, and Single-Plate baselines (`ok: true`, `0` floating islands, `0` sub-minimum blocks, `0` lost branches on all 3 plates of the winning Multi-Plate V2 Balanced configuration; physical print tolerance verification remains open).
+
+---
+
 ## [0.3.1] — 2027-01-01
 
 Universal forensic G-code auditing, self-contained project `.3mf` CLI slicing, and field-hardened multi-color / fine-layer quality guardrails across all FDM printers and slicers.
@@ -92,6 +118,7 @@ Consolidation release for the universal multi-printer architecture of **AnyPrint
 - Three opt-in autonomy levels enforced in code: Level 0 Slicer-First, Level 1 Slice + G-code Validation (`u1 check-gcode`) + LAN Upload (`print=false`), and Level 2 Safety Gate (`u1 printer preflight` + explicit `START PRINT` confirmation).
 - Bilingual EN/IT agent-first documentation and 33 passing `pytest` tests across 8 modules.
 
+[0.3.2]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/TizianoCarpentieri/AnyPrint-Agent/releases/tag/v0.2.0

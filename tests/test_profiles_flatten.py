@@ -67,6 +67,41 @@ def test_flatten_guards_zero_filament_density(tmp_path):
     assert fixed["filament_density"] == ["1.24"]
 
 
+def test_flatten_normalizes_unsupported_vendor_from_field(tmp_path):
+    """Snapmaker Orca 2.4.3 CLI rejects vendor 'from' values such as 'Snapmaker' in PETG profiles."""
+    petg = _write_json(
+        tmp_path / "petg.json",
+        {
+            "type": "filament",
+            "name": "Snapmaker PETG @U1 0.4 nozzle",
+            "from": "Snapmaker",
+            "instantiation": "true",
+            "filament_density": ["1.27"],
+        },
+    )
+    out = tmp_path / "flat_petg.json"
+    res = flatten_to_file(petg, out, [tmp_path])
+    assert res["ok"] is True, res
+    assert any("from" in w.lower() and "system" in w.lower() for w in res["warnings"])
+    flat = json.loads(out.read_text(encoding="utf-8"))
+    assert flat["from"] == "system"
+
+    # Standard 'from' values ('system', 'User') stay untouched without spurious warnings
+    pla = _write_json(
+        tmp_path / "pla.json",
+        {
+            "type": "filament",
+            "name": "Generic PLA",
+            "from": "system",
+            "instantiation": "true",
+            "filament_density": ["1.24"],
+        },
+    )
+    res_pla = flatten_to_file(pla, tmp_path / "flat_pla.json", [tmp_path])
+    assert res_pla["ok"] is True and res_pla["warnings"] == []
+    assert json.loads((tmp_path / "flat_pla.json").read_text(encoding="utf-8"))["from"] == "system"
+
+
 def test_sync_profiles_matches_and_saves_flattened(tmp_path, monkeypatch):
     src = tmp_path / "vendor"
     _write_json(src / "machine" / "common.json", {"type": "machine", "name": "common_m", "instantiation": "false", "gcode_flavor": "klipper"})

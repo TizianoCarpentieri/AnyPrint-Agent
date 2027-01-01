@@ -524,6 +524,9 @@ def _has_zero_density(data: dict[str, Any]) -> bool:
     return False
 
 
+_CLI_SUPPORTED_FROM = frozenset({"system", "user", "project", "normal", "default"})
+
+
 def flatten_profile_data(
     target_path: Path,
     search_dirs: list[Path],
@@ -553,10 +556,18 @@ def flatten_profile_data(
     )
     flattened.pop("inherits", None)
     flattened["instantiation"] = "true"
-    flattened.setdefault("from", "User")
     flattened["name"] = target_name
 
     warnings: list[str] = []
+    raw_from = str(flattened.get("from") or "").strip()
+    if not raw_from:
+        flattened["from"] = "User"
+    elif raw_from.lower() not in _CLI_SUPPORTED_FROM:
+        flattened["from"] = "system"
+        warnings.append(
+            f"Normalized unsupported vendor 'from': '{raw_from}' to 'system' for CLI slicer compatibility."
+        )
+
     if _has_zero_density(flattened):
         if fix_zero_density:
             flattened["filament_density"] = ["1.24"]

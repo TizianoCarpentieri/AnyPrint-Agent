@@ -1,6 +1,6 @@
 # Entry Map — AnyPrint Agent
 
-Quick map of `AnyPrint Agent` (v0.3.1), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
+Quick map of `AnyPrint Agent` (v0.3.2), an open, harness-agnostic **Agent Toolkit** for 3D printing. Read [AGENTS.md](AGENTS.md) first (the single root agent file), then open only the source needed for the current task.
 
 ## Start here — Decision loop (ready vs. missing)
 
@@ -32,7 +32,7 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) for full hardware tiers and the
 
 `compare-views` and `publish-pack` run directly after `doctor`. Neither is a `route` case. Keep comparisons outside the publish directory.
 
-Design routes converge on `preview → dfam → visual approval → handoff`, followed by slicer-aware 3-variant print optimization (`skills/slicing-orca/SKILL.md`). Levels 1–2 add `slice --set → check-gcode → compare-slices → printer`. RTX 3090 Windows setup, multiview build (`6b9d57fb`), TRELLIS.2 single/multi-view (`512`/`1024`/`1536`), Pixal3D (`1024`/`1536`, `--fov`), native **Pixal3D MV** (`1024`/`1536`, `u1 mv-reconstruct` / `--engine pixal3d-mv`, `MapAnything Apache`), composite **P1 → P2** refinement (`--refine direct3d` + GPU `fuse-p2`), **Blender 5.2 LTS + official Blender Lab MCP** detection (`skills/blender-mcp/SKILL.md`), **Hyper3D Rodin MCP** detection & guided setup (`skills/rodin-mcp/SKILL.md`), lossless hollow solidification (`u1 mesh solidify`), `post-replay` OBJ QEM decimation, and real Snapmaker Orca 2.4.2 CLI/GUI slicing (including auto-retry without crashing `--export-3mf` and `--set` process overrides) + `u1 check-gcode` + `u1 compare-slices` are field-tested (see [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) and [printers/snapmaker_u1.md](printers/snapmaker_u1.md)); physical print validation across additional non-U1 hardware remains open.
+Design routes converge on `preview → dfam → visual approval → handoff`, followed by slicer-aware 3-variant print optimization (`skills/slicing-orca/SKILL.md`). Levels 1–2 add `slice --set → check-gcode → audit-gcode → compare-slices → printer`. RTX 3090 Windows setup, multiview build (`6b9d57fb`), TRELLIS.2 single/multi-view (`512`/`1024`/`1536`), Pixal3D (`1024`/`1536`, `--fov`), native **Pixal3D MV** (`1024`/`1536`, `u1 mv-reconstruct` / `--engine pixal3d-mv`, `MapAnything Apache`), composite **P1 → P2** refinement (`--refine direct3d` + GPU `fuse-p2`) and **Dual-Pass Front+Back Direct3D-V3 + GPU SDF fusion**, **Blender 5.2 LTS + official Blender Lab MCP** & **build123d** calibrated multi-part figurine splits (`skills/blender-mcp/SKILL.md`), **Hyper3D Rodin MCP** detection & guided setup (`skills/rodin-mcp/SKILL.md`), lossless hollow solidification (`u1 mesh solidify`), `post-replay` OBJ QEM decimation, and real Snapmaker Orca 2.4.2 / 2.4.3 CLI/GUI slicing (including `--set` overrides, `--use-project-settings`, vendor `"from"` normalization, role-optimized multi-plate figurine slicing, `u1 check-gcode`, `u1 audit-gcode`, and `u1 compare-slices`) are field-tested (see [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) and [printers/snapmaker_u1.md](printers/snapmaker_u1.md)); physical print validation across additional non-U1 hardware and multi-part joint tolerances remains open.
 
 ## Core guidance & knowledge
 
@@ -41,7 +41,7 @@ Design routes converge on `preview → dfam → visual approval → handoff`, fo
 | [AGENTS.md](AGENTS.md) | Every session (single root agent file): readiness & consent loop, onboarding, autonomy levels, safety boundaries |
 | [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md) | Before generating CAD, slicing, or printer commands: dialogue rules, DfAM defaults, sculpture quality notes, safety, levels 0/1/2 |
 | [README.md](README.md) | Public overview (English), supported printers/slicers, quick start, and field status |
-| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.1` |
+| [CHANGELOG.md](CHANGELOG.md) | Versioned release history (English) from `v0.2.0` to `v0.3.2` |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Environment requirements, tiers, on-demand packs, and RTX 3090 replication details |
 | [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) | Repeatable 6-scenario / 5-metric AI agent evaluation rubric and before/after benchmark procedure |
 | [docs/SCEGLI_PYTHON.md](docs/SCEGLI_PYTHON.md) | Plain-language VS Code Python interpreter guide (Italian) |
